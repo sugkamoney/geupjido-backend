@@ -6,6 +6,7 @@
 - 30·60판 결과 계산의 내부 입력: [월드컵 개인 결과 입력 기록](worldcup-result-input.md)
 - 권역 선택 목록과 인접 대체 권역 조회: [월드컵 권역 선택 API](worldcup-zone-selection-api.md)
 - 최근 선택 목록: [월드컵 타임라인 API](worldcup-timeline-api.md)
+- 내 실제 선택 기록과 단지 쌍의 조회 시점 비율: [월드컵 개인 선택 기록 API](worldcup-personal-history-api.md)
 
 ## 게임과 익명 방문자
 
