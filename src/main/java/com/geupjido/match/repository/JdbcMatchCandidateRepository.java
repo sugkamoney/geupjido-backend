@@ -18,7 +18,7 @@ public class JdbcMatchCandidateRepository implements MatchCandidateRepository {
 
 	// 활성 단지가 있는 권역만 후보로 조회한다. 활성 단지 수는 배너 진입 가능 여부를 판단할 때 사용한다.
 	private static final String ACTIVE_ZONES_SQL = """
-		SELECT z.id AS zone_id, z.city_id, z.name AS zone_name, z.tier,
+		SELECT z.id AS zone_id, z.city_id, z.name AS zone_name, z.tier, z.initial_tier,
 		       ST_X(z.center) AS longitude, ST_Y(z.center) AS latitude,
 		       active_complexes.active_count
 		FROM zone z
@@ -28,20 +28,21 @@ public class JdbcMatchCandidateRepository implements MatchCandidateRepository {
 		    WHERE is_active = TRUE AND zone_id IS NOT NULL
 		    GROUP BY zone_id
 		) active_complexes ON active_complexes.zone_id = z.id
-		WHERE z.tier IS NOT NULL
+		WHERE z.tier IS NOT NULL AND z.initial_tier IS NOT NULL
 		ORDER BY z.id
 		""";
 
 	// 선택된 권역의 활성 단지와 대진 카드에 표시할 대표 거래 정보를 함께 가져온다.
 	private static final String ACTIVE_COMPLEXES_SQL = """
 		SELECT c.id AS complex_id, c.zone_id, c.name, city.name AS city_name,
-		       z.name AS zone_name, z.tier AS zone_tier, c.households,
+		       city.region_code, z.name AS zone_name, z.tier AS zone_tier,
+		       z.initial_tier, c.households,
 		       c.approval_date, c.representative_area, c.price,
 		       c.last_deal_date
 		FROM complex c
 		JOIN zone z ON z.id = c.zone_id
 		JOIN city ON city.id = z.city_id
-		WHERE c.is_active = TRUE AND z.tier IS NOT NULL
+		WHERE c.is_active = TRUE AND z.tier IS NOT NULL AND z.initial_tier IS NOT NULL
 		  AND c.zone_id IN (:zoneIds)
 		ORDER BY c.zone_id, c.id
 		""";
@@ -52,6 +53,7 @@ public class JdbcMatchCandidateRepository implements MatchCandidateRepository {
 			rs.getString("city_id"),
 			rs.getString("zone_name"),
 			rs.getBigDecimal("tier"),
+			rs.getBigDecimal("initial_tier"),
 			rs.getDouble("longitude"),
 			rs.getDouble("latitude"),
 			rs.getLong("active_count")
@@ -90,8 +92,10 @@ public class JdbcMatchCandidateRepository implements MatchCandidateRepository {
 			rs.getString("zone_id"),
 			rs.getString("name"),
 			rs.getString("city_name"),
+			rs.getString("region_code"),
 			rs.getString("zone_name"),
 			rs.getBigDecimal("zone_tier"),
+			rs.getBigDecimal("initial_tier"),
 			rs.getInt("households"),
 			rs.getDate("approval_date").toLocalDate(),
 			rs.getBigDecimal("representative_area"),

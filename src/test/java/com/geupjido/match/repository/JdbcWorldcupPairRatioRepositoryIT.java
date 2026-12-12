@@ -49,9 +49,9 @@ class JdbcWorldcupPairRatioRepositoryIT {
 		String left = "ratio-l-" + suffix;
 		String right = "ratio-r-" + suffix;
 		MatchCard leftCard = new MatchCard(left, "왼쪽", "서울", "테스트", new BigDecimal("2.0"),
-			100, 2000, null);
+			100, 2000, null, zoneId, "seoul", new BigDecimal("2.0"));
 		MatchCard rightCard = new MatchCard(right, "오른쪽", "서울", "테스트", new BigDecimal("2.0"),
-			100, 2000, null);
+			100, 2000, null, zoneId, "seoul", new BigDecimal("2.0"));
 		Matchup matchup = new Matchup(MatchType.WITHIN_ZONE, leftCard, rightCard);
 		GeneratedMatchGame game = new GeneratedMatchGame(zoneId, new BigDecimal("0.2"),
 			IntStream.range(0, 10).mapToObj(ignored -> matchup).toList());

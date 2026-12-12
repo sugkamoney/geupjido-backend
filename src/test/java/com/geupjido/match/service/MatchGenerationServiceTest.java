@@ -118,6 +118,30 @@ class MatchGenerationServiceTest {
 	}
 
 	@Test
+	void 현재_급지가_달라져도_초기_급지로_상대와_카드_스냅샷을_정한다() {
+		MatchGenerationService service = service(14,
+			zone("base", "11170", "1.0", "2.6", 4),
+			zone("near-initial", "41135", "5.0", "2.7", 4),
+			zone("near-current", "28185", "1.1", "4.0", 4));
+
+		GeneratedMatchGame game = service.generateForZone("base");
+
+		assertThat(game.tierRangeUsed()).isEqualByComparingTo("0.2");
+		assertThat(game.matchups().stream().filter(m -> m.type() == MatchType.CROSS_ZONE))
+			.hasSize(6)
+			.allSatisfy(match -> assertThat(Set.of(match.left().zoneId(),
+				match.right().zoneId())).containsExactlyInAnyOrder("base", "near-initial"));
+		assertThat(game.matchups().stream().flatMap(match ->
+				java.util.stream.Stream.of(match.left(), match.right()))
+			.filter(card -> card.zoneId().equals("base")))
+			.allSatisfy(card -> {
+				assertThat(card.zoneTier()).isEqualByComparingTo("1.0");
+				assertThat(card.initialTier()).isEqualByComparingTo("2.6");
+				assertThat(card.regionCode()).isEqualTo("seoul");
+			});
+	}
+
+	@Test
 	void 확장해도_10판이_부족하면_게임을_시작하지_않는다() {
 		MatchGenerationService service = service(10,
 			zone("base", "11170", "1.5", 1),
@@ -151,13 +175,22 @@ class MatchGenerationServiceTest {
 	}
 
 	private TestZone zone(String id, String cityId, String tier, int complexCount) {
+		return zone(id, cityId, tier, tier, complexCount);
+	}
+
+	private TestZone zone(String id, String cityId, String tier, String initialTier,
+		int complexCount) {
 		MatchZoneCandidate zone = new MatchZoneCandidate(
-			id, cityId, id, new BigDecimal(tier), 127.0, 37.5, complexCount
+			id, cityId, id, new BigDecimal(tier), new BigDecimal(initialTier),
+			127.0, 37.5, complexCount
 		);
+		String regionCode = cityId.startsWith("11") ? "seoul"
+			: cityId.startsWith("41") ? "gyeonggi" : "incheon";
 		List<MatchComplexCandidate> complexes = IntStream.rangeClosed(1, complexCount)
 			.mapToObj(index -> new MatchComplexCandidate(
 				id + "-" + index, id, id + " 아파트 " + index,
-				"시·구", id, new BigDecimal(tier), 500,
+				"시·구", regionCode, id, new BigDecimal(tier),
+				new BigDecimal(initialTier), 500,
 				LocalDate.of(2020, 1, 1), new BigDecimal("59.8"),
 				100_000, LocalDate.of(2026, 9, 1)
 			))

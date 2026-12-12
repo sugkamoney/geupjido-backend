@@ -37,7 +37,8 @@ public class WorldcupMatchAvailability {
 	) {
 		return zones.stream()
 			.filter(zone -> !zone.zoneId().equals(base.zoneId()))
-			.filter(zone -> zone.tier().subtract(base.tier()).abs().compareTo(range) <= 0)
+			.filter(zone -> zone.initialTier().subtract(base.initialTier()).abs()
+				.compareTo(range) <= 0)
 			.mapToLong(zone -> base.activeComplexCount() * zone.activeComplexCount())
 			.sum();
 	}

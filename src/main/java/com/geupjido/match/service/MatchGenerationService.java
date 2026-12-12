@@ -24,7 +24,7 @@ import com.geupjido.match.model.MatchZoneCandidate;
 import com.geupjido.match.model.Matchup;
 import com.geupjido.match.repository.MatchCandidateRepository;
 
-/** 활성 단지와 공개 급지의 한 시점 스냅샷에서 월드컵 10판을 생성한다. */
+/** 활성 단지와 초기 급지의 한 시점 스냅샷에서 월드컵 10판을 생성한다. */
 @Service
 public class MatchGenerationService {
 
@@ -281,7 +281,7 @@ public class MatchGenerationService {
 	}
 
 	private BigDecimal tierGap(MatchZoneCandidate first, MatchZoneCandidate second) {
-		return first.tier().subtract(second.tier()).abs();
+		return first.initialTier().subtract(second.initialTier()).abs();
 	}
 
 	private ComplexPair chooseLeastShownPair(
