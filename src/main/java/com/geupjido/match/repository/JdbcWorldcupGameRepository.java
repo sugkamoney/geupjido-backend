@@ -1,6 +1,8 @@
 package com.geupjido.match.repository;
 
 import java.math.BigDecimal;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -45,6 +47,14 @@ public class JdbcWorldcupGameRepository implements WorldcupGameRepository {
 		FROM worldcup_vote
 		WHERE game_id = :gameId
 		ORDER BY round_number
+		""";
+
+	private static final String FIND_GENERAL_GAMES_SQL = """
+		SELECT id, base_zone_id, tier_range_used, matchups, completed_at
+		FROM worldcup_game
+		WHERE anonymous_id = :anonymousId AND mode = 'GENERAL'
+		  AND started_at >= :fromInclusive AND started_at < :toExclusive
+		ORDER BY started_at, id
 		""";
 
 	private static final String COUNT_STARTED_SQL = """
@@ -181,6 +191,19 @@ public class JdbcWorldcupGameRepository implements WorldcupGameRepository {
 	}
 
 	@Override
+	public List<WorldcupGameState> findGeneralGames(UUID anonymousId,
+		Instant fromInclusive, Instant toExclusive) {
+		return jdbcTemplate.query(
+			FIND_GENERAL_GAMES_SQL,
+			new MapSqlParameterSource()
+				.addValue("anonymousId", anonymousId)
+				.addValue("fromInclusive", OffsetDateTime.ofInstant(fromInclusive, ZoneOffset.UTC))
+				.addValue("toExclusive", OffsetDateTime.ofInstant(toExclusive, ZoneOffset.UTC)),
+			this::mapGameState
+		);
+	}
+
+	@Override
 	public long countStartedByAnonymousId(UUID anonymousId, Instant fromInclusive, Instant toExclusive) {
 		Long count = jdbcTemplate.queryForObject(
 			COUNT_STARTED_SQL,
@@ -254,25 +277,23 @@ public class JdbcWorldcupGameRepository implements WorldcupGameRepository {
 	}
 
 	private Optional<WorldcupGameState> findLatest(MapSqlParameterSource parameters, String sql) {
-		return jdbcTemplate.query(
-			sql,
-			parameters,
-			(rs, rowNum) -> {
-				long id = rs.getLong("id");
-				OffsetDateTime completedAt = rs.getObject("completed_at", OffsetDateTime.class);
-				return new WorldcupGameState(
-					id,
-					new GeneratedMatchGame(
-						rs.getString("base_zone_id"),
-						rs.getObject("tier_range_used", BigDecimal.class),
-						readMatchups(rs.getString("matchups"))
-					),
-					findVotes(id),
-					findSkips(id),
-					completedAt == null ? null : completedAt.toInstant()
-				);
-			}
-		).stream().findFirst();
+		return jdbcTemplate.query(sql, parameters, this::mapGameState).stream().findFirst();
+	}
+
+	private WorldcupGameState mapGameState(ResultSet rs, int rowNum) throws SQLException {
+		long id = rs.getLong("id");
+		OffsetDateTime completedAt = rs.getObject("completed_at", OffsetDateTime.class);
+		return new WorldcupGameState(
+			id,
+			new GeneratedMatchGame(
+				rs.getString("base_zone_id"),
+				rs.getObject("tier_range_used", BigDecimal.class),
+				readMatchups(rs.getString("matchups"))
+			),
+			findVotes(id),
+			findSkips(id),
+			completedAt == null ? null : completedAt.toInstant()
+		);
 	}
 
 	private List<RecordedVote> findVotes(long gameId) {
