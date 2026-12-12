@@ -1,6 +1,7 @@
 package com.geupjido.match.repository;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -25,6 +26,9 @@ public interface WorldcupGameRepository {
 
 	Optional<WorldcupGameState> findLatest(UUID anonymousId, WorldcupGameMode mode,
 		String zoneId, Instant startedSince, Instant startedBefore, boolean forUpdate);
+
+	List<WorldcupGameState> findGeneralGames(UUID anonymousId,
+		Instant fromInclusive, Instant toExclusive);
 
 	long countStartedByAnonymousId(UUID anonymousId, Instant fromInclusive, Instant toExclusive);
 
