@@ -1,6 +1,6 @@
 # 월드컵 게임 시작·선택·건너뛰기·이어하기 API
 
-- 관련 이슈: [#119](https://github.com/sugkamoney/geupjido-backend/issues/119), [#122](https://github.com/sugkamoney/geupjido-backend/issues/122), [#130](https://github.com/sugkamoney/geupjido-backend/issues/130), [#133](https://github.com/sugkamoney/geupjido-backend/issues/133), [#193](https://github.com/sugkamoney/geupjido-backend/issues/193), [#218](https://github.com/sugkamoney/geupjido-backend/issues/218)
+- 관련 이슈: [#119](https://github.com/sugkamoney/geupjido-backend/issues/119), [#122](https://github.com/sugkamoney/geupjido-backend/issues/122), [#130](https://github.com/sugkamoney/geupjido-backend/issues/130), [#133](https://github.com/sugkamoney/geupjido-backend/issues/133), [#193](https://github.com/sugkamoney/geupjido-backend/issues/193), [#218](https://github.com/sugkamoney/geupjido-backend/issues/218), [#221](https://github.com/sugkamoney/geupjido-backend/issues/221)
 - 대진 선정 기준: [월드컵 10판 대진 생성](worldcup-match-generation.md)
 - 카드 필드 기준: [월드컵 카드 정보 계약](worldcup-card-api-contract.md)
 - 권역 선택 목록과 인접 대체 권역 조회: [월드컵 권역 선택 API](worldcup-zone-selection-api.md)
@@ -33,6 +33,27 @@
 실제 저장 직전에 익명 방문자별 DB 잠금을 잡고 한도를 다시 확인하므로 동시 요청으로 6개를 초과해 저장하지 않는다. 잠금 뒤에 확인한 시각을 게임 시작 시각으로 함께 저장해 자정 경계에서도 같은 날짜에 집계한다. 브라우저 쿠키를 지우거나 바꾸는 행위까지 막는 사용자 계정 기반 제한은 아니다.
 
 `GET /api/v1/worldcup/progress`는 오늘의 일반 월드컵에서 확정한 판 수를 반환한다. 투표와 건너뛰기를 모두 1판으로 센다. 응답은 `date`(한국 날짜), `dailyLimit`(60), `completedRounds`, `remainingRounds`, `nextMilestone`(30·60 또는 완료 뒤 `null`), `roundsUntilNextMilestone`을 담는다. 쿠키가 없으면 진행 수 0을 반환하며 새 쿠키를 발급하지 않는다. 권역 안 단지 비교의 판은 포함하지 않는다. 날짜가 바뀌면 새 날짜의 확정 판만 센다. 응답은 `Cache-Control: no-store`다. 30판·60판은 진행 표시 기준이며, 이번 API는 개인 선택 리포트를 생성하지 않는다.
+
+### 새 월드컵 IA의 10판 경계
+
+일반 월드컵의 한 게임은 10판이다. 다음 표의 수치는 선택과 건너뛰기를 합친 **오늘의 확정 판 수**이며, 매 행에서 최근 게임 응답은 `completed=true`, `nextRoundNumber=null`이다. 마지막 판을 확정한 응답 또는 `/games/current` 재조회와 `/progress`를 함께 사용해 어느 경계인지 판단한다.
+
+| `completedRounds` | `remainingRounds` | `nextMilestone` | `roundsUntilNextMilestone` | 해당 판 직후 화면 |
+|---:|---:|---:|---:|---|
+| 10 | 50 | 30 | 20 | 10판 완료 |
+| 20 | 40 | 30 | 10 | 10판 완료 |
+| 30 | 30 | 60 | 30 | 30판 결과 진입 |
+| 40 | 20 | 60 | 20 | 10판 완료 |
+| 50 | 10 | 60 | 10 | 10판 완료 |
+| 60 | 0 | `null` | `null` | 60판 결과 진입 |
+
+`nextMilestone`은 **앞으로 도달할** 30·60판을 뜻한다. 따라서 30판을 막 마친 순간에도 값은 60이며, 30판 결과를 열 수 있는지는 `completedRounds >= 30`으로 판단한다. 30·60판의 결과 **내용**을 계산·반환하는 API는 별도 작업이다. 결과 버튼은 해당 API가 구현되기 전까지 실제 결과를 열 수 없다.
+
+10판 완료 화면에서 `[10판 더 비교하기]`를 누르면 `POST /games`로 다음 게임을 만든다. 이때 `/progress`의 확정 판 수는 새 게임에서 첫 판을 선택하거나 건너뛰기 전까지 그대로이지만, `/games/current`는 새 게임의 `completed=false`, `nextRoundNumber=1`을 반환한다. 그러므로 진행 판 수만 보고 10판 완료 화면을 다시 띄우지 말고 **현재 게임의 완료 상태도** 확인한다. 미완료 게임에서 중단했다가 다시 열면 `POST /games`는 같은 게임을 `200 OK`로 이어가며 저장된 `nextRoundNumber`부터 보여준다. 같은 판의 동일 요청을 다시 보내도 확정 판 수는 늘지 않는다.
+
+60판째 요청 직후에는 그 요청이 완료를 알리므로 60판 결과로 이동한다. 이후 월드컵 창에 다시 들어오면 `/progress`의 `completedRounds=60`을 보고 “오늘은 여기까지”를 보여줄 수 있다. 서버는 두 진입 경로 모두 동일한 60판 진행 상태를 반환하므로, **방금 완료한 직후인지 재진입인지**는 클라이언트의 요청 흐름으로 구별한다. 새 게임 시작은 `429 DAILY_GAME_LIMIT_REACHED`지만 `/games/current`는 마지막 완료 게임을 계속 반환한다.
+
+한국 시간 자정에 `date`와 진행 수가 새 날짜로 바뀐다. 전날 미완료 일반 게임은 `/games/current`와 투표·건너뛰기 경로에서 조회되지 않는다. 자정을 지난 뒤 열린 대진에 요청했다가 `404 GAME_NOT_FOUND`를 받으면, 화면에 남은 전날 카드를 버리고 `/progress`를 다시 조회한 뒤 새 게임을 시작해야 한다. 권역 단지 비교는 이 날짜 경계를 적용하지 않는다.
 
 일반 게임의 새 게임 생성 응답(`201`)의 `Location`은 `/api/v1/worldcup/games/current`, 권역 단지 비교는 `/api/v1/worldcup/zones/{zoneId}/games/current`다. 시작과 재조회 응답 모두 `Cache-Control: no-store`를 사용한다. 시작 가능한 대진이 부족하면 `409 GAME_UNAVAILABLE`이며 게임과 새 쿠키를 저장하지 않는다.
 
