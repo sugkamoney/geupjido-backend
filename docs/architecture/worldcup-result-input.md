@@ -2,7 +2,7 @@
 
 - 관련 이슈: [#224](https://github.com/sugkamoney/geupjido-backend/issues/224)
 - 선행 작업: [초기 급지 카드 스냅샷 #218](../history/2026-12-12-worldcup-initial-tier-snapshot.md), [월드컵 게임 API](worldcup-game-api.md)
-- 이 문서는 **내부 조회 계약**이다. 30판·60판 결과를 계산하거나 사용자에게 반환하는 API는 아직 없다.
+- 이 문서는 **내부 조회 계약**이다. 30판 결과의 계산·공개 계약은 [월드컵 30판 결과 API](worldcup-thirty-round-result.md)를 따르며, 60판 결과 API는 아직 없다.
 
 ## 읽는 범위와 순서
 
