@@ -49,12 +49,14 @@ Safari는 HTTP `localhost`에 대한 `Secure` 쿠키 예외를 지원하지 않�
 | 8 | `PUT /api/v1/worldcup/zones/{zoneId}/games/current/rounds/{roundNumber}/vote` 또는 `/skip` | 해당 권역 단지 비교 판 확정 |
 | 9 | `GET /api/v1/worldcup/timeline?zoneId={zoneId}` | 최근 선택 20건 조회. `zoneId`를 생략하면 전체 대진 |
 | 10 | `GET /api/v1/worldcup/results/30` | 오늘 일반 월드컵 첫 30판의 초기 급지 순서 비교 결과. 30판 완료 후 재조회 가능 |
+| 11 | `GET /api/v1/worldcup/results/60` | 오늘 일반 월드컵 1~60판의 성향·4지표 결과. 60판 완료 후 재조회 가능 |
+| 12 | `GET /api/v1/worldcup/selections/map` | 첫 선택부터 지난 날짜까지 누적한 내 선택 지도. 30판 전에도 조회 가능 |
 
 선택 요청 본문은 `{"selectedComplexId":"<현재 판의 left 또는 right complexId>"}`다. 시작 응답은 새 게임이면 201, **같은 흐름의** 기존 게임을 이어가면 200이다. 일반 월드컵과 권역 단지 비교는 각각의 시작·조회·판 확정 경로를 사용한다. 게임 응답의 `matchups`는 고정된 10판이며, `nextRoundNumber`, `selections`, `skips`, `completed`로 진행 상태를 표시한다. 선택·건너뛰기 응답의 `roundResult`에 공개 가능한 좌우 선택 비율이 포함된다. 응답 DTO의 전체 필드는 OpenAPI JSON을 기준으로 확인한다.
 
 새 게임 카드의 `initialTier`는 서비스 초기 편집 급지이며, `zoneTier`는 게임 생성 당시 현재 공개 급지다. 월드컵의 초기 급지 비교 칩에는 `initialTier`를 사용한다. `zoneId`와 `regionCode`도 생성 당시 카드 스냅샷에 포함한다. 이전 형식의 저장 게임에는 이 새 필드가 `null`일 수 있으므로 `zoneTier`를 초기 급지로 대체하지 않는다. 일반 월드컵에서 비슷한 급지 상대를 고르는 기준도 `initialTier`다. 관련 변경은 [#218](https://github.com/sugkamoney/geupjido-backend/issues/218)에서 다룬다.
 
-`progress`는 한국 시간 오늘의 일반 월드컵에서 투표하거나 건너뛴 판만 센다. `completedRounds`, `remainingRounds`, `nextMilestone`, `roundsUntilNextMilestone`을 사용한다. 쿠키가 없어도 0으로 응답하며, 권역 안 단지 비교는 이 수와 일반 월드컵 하루 6게임 한도에 영향을 주지 않는다. 10·20·40·50판은 10판 완료, 30·60판은 개인 결과 진입 시점이다. 현재 게임의 `completed`와 함께 판단해야 새 10판을 시작한 직후 완료 화면이 다시 뜨지 않는다. 경계별 실제 값과 자정 처리 방법은 [월드컵 게임 API의 10판 경계](worldcup-game-api.md#새-월드컵-ia의-10판-경계)를 참조한다. 30판 결과 내용은 [월드컵 30판 결과 API](worldcup-thirty-round-result.md)에서 읽는다. 60판 성향 결과 내용은 아직 제공하지 않는다.
+`progress`는 한국 시간 오늘의 일반 월드컵에서 투표하거나 건너뛴 판만 센다. `completedRounds`, `remainingRounds`, `nextMilestone`, `roundsUntilNextMilestone`을 사용한다. 쿠키가 없어도 0으로 응답하며, 권역 안 단지 비교는 이 수와 일반 월드컵 하루 6게임 한도에 영향을 주지 않는다. 10·20·40·50판은 10판 완료, 30·60판은 개인 결과 진입 시점이다. 현재 게임의 `completed`와 함께 판단해야 새 10판을 시작한 직후 완료 화면이 다시 뜨지 않는다. 경계별 실제 값과 자정 처리 방법은 [월드컵 게임 API의 10판 경계](worldcup-game-api.md#새-월드컵-ia의-10판-경계)를 참조한다. 결과 내용은 [30판 API](worldcup-thirty-round-result.md)와 [60판 API](worldcup-sixty-round-result.md)에서 읽는다. 첫 판부터 열 수 있는 [누적 내 선택 지도](worldcup-selection-map-api.md)는 오늘 진행 수와 별개다.
 
 타임라인은 공개 조회라 쿠키 없이도 호출할 수 있다. 같은 브라우저가 `gjd_uid` 쿠키를 보내면 본인 표에 `mine=true`, `displayName=나`를 돌려준다. 양쪽 단지·권역, 선택 단지 ID, 선택 시각을 사용해 시안의 대결 줄을 그린다. 상세 계약은 [월드컵 타임라인 API](worldcup-timeline-api.md)를 참조한다. 지도 권역의 전체 단지 순위는 `GET /api/v1/map/zones/{zoneId}`를 사용한다.
 
