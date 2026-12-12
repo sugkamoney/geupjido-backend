@@ -239,7 +239,7 @@ class WorldcupGameApiIT {
 	}
 
 	@Test
-	void 일반_월드컵을_30판과_60판_마치면_진행_구간과_남은_판이_바뀐다() throws Exception {
+	void 일반_월드컵은_10판마다_완료_상태를_보존하고_30판과_60판에서_결과_구간이_바뀐다() throws Exception {
 		UUID anonymousId = UUID.randomUUID();
 		Cookie cookie = new Cookie(AnonymousVisitorCookie.NAME, anonymousId.toString());
 		for (int game = 1; game <= 6; game++) {
@@ -247,25 +247,41 @@ class WorldcupGameApiIT {
 			for (int round = 1; round <= 10; round++) {
 				gameService.skip(anonymousId, round);
 			}
-			if (game == 1) {
-				mockMvc.perform(get("/api/v1/worldcup/progress").cookie(cookie))
-					.andExpect(jsonPath("$.completedRounds").value(10))
-					.andExpect(jsonPath("$.remainingRounds").value(50))
-					.andExpect(jsonPath("$.nextMilestone").value(30))
-					.andExpect(jsonPath("$.roundsUntilNextMilestone").value(20));
+			int completed = game * 10;
+			mockMvc.perform(get("/api/v1/worldcup/games/current").cookie(cookie))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.completed").value(true))
+				.andExpect(jsonPath("$.nextRoundNumber").doesNotExist())
+				.andExpect(jsonPath("$.skips.length()").value(10));
+			var progress = mockMvc.perform(get("/api/v1/worldcup/progress").cookie(cookie))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.dailyLimit").value(60))
+				.andExpect(jsonPath("$.completedRounds").value(completed))
+				.andExpect(jsonPath("$.remainingRounds").value(60 - completed));
+			if (completed == 60) {
+				progress.andExpect(jsonPath("$.nextMilestone").doesNotExist())
+					.andExpect(jsonPath("$.roundsUntilNextMilestone").doesNotExist());
+			} else {
+				int nextMilestone = completed < 30 ? 30 : 60;
+				progress.andExpect(jsonPath("$.nextMilestone").value(nextMilestone))
+					.andExpect(jsonPath("$.roundsUntilNextMilestone")
+						.value(nextMilestone - completed));
 			}
-			if (game == 3) {
+			if (game == 3 || game == 6) {
+				mockMvc.perform(skip(cookie, 10))
+					.andExpect(status().isOk())
+					.andExpect(jsonPath("$.skips.length()").value(10));
 				mockMvc.perform(get("/api/v1/worldcup/progress").cookie(cookie))
-					.andExpect(jsonPath("$.completedRounds").value(30))
-					.andExpect(jsonPath("$.remainingRounds").value(30))
-					.andExpect(jsonPath("$.nextMilestone").value(60));
+					.andExpect(jsonPath("$.completedRounds").value(completed));
 			}
 		}
-		mockMvc.perform(get("/api/v1/worldcup/progress").cookie(cookie))
-			.andExpect(jsonPath("$.completedRounds").value(60))
-			.andExpect(jsonPath("$.remainingRounds").value(0));
 		mockMvc.perform(post("/api/v1/worldcup/games").cookie(cookie))
-			.andExpect(status().isTooManyRequests());
+			.andExpect(status().isTooManyRequests())
+			.andExpect(jsonPath("$.code").value("DAILY_GAME_LIMIT_REACHED"));
+		mockMvc.perform(get("/api/v1/worldcup/games/current").cookie(cookie))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.completed").value(true))
+			.andExpect(jsonPath("$.skips.length()").value(10));
 	}
 
 	@Test

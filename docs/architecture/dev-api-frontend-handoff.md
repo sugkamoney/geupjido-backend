@@ -53,7 +53,7 @@ Safari는 HTTP `localhost`에 대한 `Secure` 쿠키 예외를 지원하지 않�
 
 새 게임 카드의 `initialTier`는 서비스 초기 편집 급지이며, `zoneTier`는 게임 생성 당시 현재 공개 급지다. 월드컵의 초기 급지 비교 칩에는 `initialTier`를 사용한다. `zoneId`와 `regionCode`도 생성 당시 카드 스냅샷에 포함한다. 이전 형식의 저장 게임에는 이 새 필드가 `null`일 수 있으므로 `zoneTier`를 초기 급지로 대체하지 않는다. 일반 월드컵에서 비슷한 급지 상대를 고르는 기준도 `initialTier`다. 관련 변경은 [#218](https://github.com/sugkamoney/geupjido-backend/issues/218)에서 다룬다.
 
-`progress`는 한국 시간 오늘의 일반 월드컵에서 투표하거나 건너뛴 판만 센다. `completedRounds`, `remainingRounds`, `nextMilestone`, `roundsUntilNextMilestone`을 사용한다. 쿠키가 없어도 0으로 응답하며, 권역 안 단지 비교는 이 수와 일반 월드컵 하루 6게임 한도에 영향을 주지 않는다. 개인 30판·60판 리포트는 아직 제공하지 않는다.
+`progress`는 한국 시간 오늘의 일반 월드컵에서 투표하거나 건너뛴 판만 센다. `completedRounds`, `remainingRounds`, `nextMilestone`, `roundsUntilNextMilestone`을 사용한다. 쿠키가 없어도 0으로 응답하며, 권역 안 단지 비교는 이 수와 일반 월드컵 하루 6게임 한도에 영향을 주지 않는다. 10·20·40·50판은 10판 완료, 30·60판은 개인 결과 진입 시점이다. 현재 게임의 `completed`와 함께 판단해야 새 10판을 시작한 직후 완료 화면이 다시 뜨지 않는다. 경계별 실제 값과 자정 처리 방법은 [월드컵 게임 API의 10판 경계](worldcup-game-api.md#새-월드컵-ia의-10판-경계)를 참조한다. 개인 30판·60판 결과 **내용**은 아직 제공하지 않는다.
 
 타임라인은 공개 조회라 쿠키 없이도 호출할 수 있다. 같은 브라우저가 `gjd_uid` 쿠키를 보내면 본인 표에 `mine=true`, `displayName=나`를 돌려준다. 양쪽 단지·권역, 선택 단지 ID, 선택 시각을 사용해 시안의 대결 줄을 그린다. 상세 계약은 [월드컵 타임라인 API](worldcup-timeline-api.md)를 참조한다. 지도 권역의 전체 단지 순위는 `GET /api/v1/map/zones/{zoneId}`를 사용한다.
 
