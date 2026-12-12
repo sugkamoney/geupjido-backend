@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import uuid
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
@@ -73,7 +74,8 @@ def reset_cloned_votes():
         "TRUNCATE worldcup_vote, worldcup_skip, worldcup_game RESTART IDENTITY; "
         "DELETE FROM worldcup_zone_vote_status; "
         "UPDATE worldcup_rating_publication "
-        "SET last_completed_at = NULL, valid_vote_count = 0, participant_count = 0 "
+        "SET last_completed_at = NULL, previous_completed_at = NULL, "
+        "valid_vote_count = 0, participant_count = 0 "
         "WHERE id = 1;"
     )
     subprocess.run(
@@ -83,35 +85,71 @@ def reset_cloned_votes():
     )
 
 
+def reuse_general_matchups(template_cookie, visitor_cookie):
+    # 일반 월드컵 API는 기준 권역을 무작위로 정한다. 복제 DB의 게임 대진만
+    # 첫 방문자와 같게 만들어 모든 HTTP 선택이 한 권역에 누적되도록 한다.
+    template_id = uuid.UUID(template_cookie)
+    visitor_id = uuid.UUID(visitor_cookie)
+    statement = f"""
+        UPDATE worldcup_game AS target
+        SET base_zone_id = source.base_zone_id,
+            tier_range_used = source.tier_range_used,
+            matchups = source.matchups
+        FROM worldcup_game AS source
+        WHERE source.anonymous_id = '{template_id}'::uuid
+          AND source.mode = 'GENERAL'
+          AND target.anonymous_id = '{visitor_id}'::uuid
+          AND target.mode = 'GENERAL';
+    """
+    try:
+        result = subprocess.run(
+            ["docker", "exec", "-u", "postgres", "geupjido-postgres",
+             "psql", "-d", DB_NAME, "-v", "ON_ERROR_STOP=1", "-Atc", statement],
+            check=True, capture_output=True, text=True,
+        )
+    except subprocess.CalledProcessError as error:
+        raise SmokeFailure("검증 DB의 일반 대진을 고정하지 못했습니다.") from error
+    require(result.stdout.strip() == "UPDATE 1", "검증 DB의 일반 대진을 고정하지 못했습니다.")
+
+
 def vote_as_virtual_visitors(opener):
-    _, zones = api(opener, "GET", "/api/v1/worldcup/zones")
-    zone = None
-    for item in zones:
-        if not item["canStart"] or item["activeComplexCount"] < 4:
-            continue
-        _, detail = api(opener, "GET", f"/api/v1/map/zones/{item['zoneId']}")
-        if detail["zone"]["rankingBasis"] == "INITIAL":
-            zone = item
-            break
-    require(zone is not None, "투표를 시작할 수 있는 권역이 없습니다.")
-    zone_id = zone["zoneId"]
+    zone_id = None
+    template_cookie = None
+    template_matchups = None
     cookie_values = set()
     cross_zone_votes = 0
 
     for visitor_number in range(1, VIRTUAL_VISITORS + 1):
         jar = http.cookiejar.CookieJar()
         visitor = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
-        code, game = api(visitor, "POST", f"/api/v1/worldcup/zones/{zone_id}/games")
+        code, game = api(visitor, "POST", "/api/v1/worldcup/games")
         require(code == 201 and len(game["matchups"]) == 10,
-                f"방문자 {visitor_number}: 새 게임 10판을 받지 못했습니다.")
+                f"방문자 {visitor_number}: 일반 월드컵 10판을 받지 못했습니다.")
         cookies = [cookie.value for cookie in jar if cookie.name == "gjd_uid"]
         require(len(cookies) == 1, f"방문자 {visitor_number}: 익명 쿠키가 없습니다.")
         cookie_values.add(cookies[0])
 
+        if template_cookie is None:
+            template_cookie = cookies[0]
+            template_matchups = game["matchups"]
+            zone_id = game["baseZoneId"]
+            _, detail = api(opener, "GET", f"/api/v1/map/zones/{zone_id}")
+            require(detail["zone"]["rankingBasis"] == "INITIAL",
+                    "첫 일반 월드컵 권역이 초기 급지 상태가 아닙니다.")
+        else:
+            reuse_general_matchups(template_cookie, cookies[0])
+            _, game = api(visitor, "GET", "/api/v1/worldcup/games/current")
+            require(game["baseZoneId"] == zone_id
+                    and game["matchups"] == template_matchups,
+                    f"방문자 {visitor_number}: 고정한 일반 대진을 재조회하지 못했습니다.")
+
         for round_number, matchup in enumerate(game["matchups"][:VOTES_PER_VISITOR], 1):
             if matchup["type"] == "CROSS_ZONE":
                 cross_zone_votes += 1
-            selected_id = matchup["left"]["complexId"]
+            base_cards = [matchup[side] for side in ("left", "right")
+                          if matchup[side]["zoneId"] == zone_id]
+            require(base_cards, f"방문자 {visitor_number}: 기준 권역이 대진에 없습니다.")
+            selected_id = base_cards[0]["complexId"]
             _, result = api(
                 visitor,
                 "PUT",
@@ -161,7 +199,7 @@ def ranking_zone(opener, zone_id, tier):
     item = matches[0]
     require(item["rank"] is not None and item["rankTotal"] == result["rankedZoneCount"],
             "랭킹 권역 순위와 분모가 맞지 않습니다.")
-    return item
+    return item, result
 
 
 def stop_app(process):
@@ -224,21 +262,30 @@ def main():
             zone_id, cross_zone_votes = vote_as_virtual_visitors(opener)
             _, initial_detail = api(opener, "GET", f"/api/v1/map/zones/{zone_id}")
             initial_tier = initial_detail["zone"]["initialTier"]
-            initial_rank = ranking_zone(opener, zone_id, initial_tier)
+            initial_rank, _ = ranking_zone(opener, zone_id, initial_tier)
             require(initial_rank["rankingBasis"] == "INITIAL"
                     and initial_rank["movement"] == "NONE",
                     "첫 발행 전에 초기 급지 랭킹이 보이지 않습니다.")
             submitted_at = datetime.now(timezone.utc)
             print("예약 발행과 지도 응답을 기다리는 중", flush=True)
             status, zone, ranked = wait_for_publication(opener, zone_id, submitted_at)
-            published_rank = ranking_zone(opener, zone_id, zone["voteTier"])
+            published_rank, published_listing = ranking_zone(opener, zone_id, zone["voteTier"])
             require(published_rank["rankingBasis"] == "VOTE"
-                    and float(published_rank["previousTier"]) == float(initial_tier)
+                    and published_rank["previousTier"] is not None
                     and published_rank["validVoteCount"] == 90
                     and published_rank["participantCount"] == VIRTUAL_VISITORS,
-                    "첫 민심 발행 후 랭킹 기준·직전 급지·투표 수가 맞지 않습니다.")
+                    "첫 민심 발행 후 랭킹 기준·직전 급지·투표 수가 맞지 않습니다: "
+                    f"basis={published_rank['rankingBasis']}, "
+                    f"previousTier={published_rank['previousTier']}, "
+                    f"validVoteCount={published_rank['validVoteCount']}, "
+                    f"participantCount={published_rank['participantCount']}")
+            if published_listing["previousCompletedAt"] is None:
+                require(float(published_rank["previousTier"]) == float(initial_tier),
+                        "첫 발행의 직전 급지가 초기 급지와 다릅니다.")
             print("PASS: HTTP 쿠키 투표 → 예약 발행 → 지도 급지·단지 순위")
-            print("PASS: 초기 권역 순위 → 첫 민심 급지 순위와 변동 기준")
+            print("PASS: 초기 권역 순위 → 민심 급지 순위와 표 수")
+            if published_listing["previousCompletedAt"] is not None:
+                print("참고: 여러 번 발행돼 직전 급지는 최근 발행 급지를 가리킵니다.")
             print(f"가상 방문자 {VIRTUAL_VISITORS}명, 선택 {VIRTUAL_VISITORS * VOTES_PER_VISITOR}표, "
                   f"권역 간 선택 {cross_zone_votes}표")
             print(f"발행 유효표 {status['validVoteCount']}표, 참여자 {status['participantCount']}명, "
