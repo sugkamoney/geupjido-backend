@@ -2,7 +2,7 @@
 
 - 관련 이슈: [#233](https://github.com/sugkamoney/geupjido-backend/issues/233)
 - 화면 연결: [개발 API 프런트엔드 연동](dev-api-frontend-handoff.md)
-- 이 문서는 작업 브랜치의 API 계약이다. `main` 병합과 개발 서버 배포 상태는 별도로 확인한다.
+- 2026-12-12 `main` 병합과 개발 서버 배포가 완료됐다. 현재 응답 스키마는 [개발 서버 OpenAPI](https://dev-api.geupjido.site/v3/api-docs)에서 확인한다.
 
 ## 요청과 응답
 
