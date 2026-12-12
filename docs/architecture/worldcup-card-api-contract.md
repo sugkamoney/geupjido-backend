@@ -1,6 +1,6 @@
 # 아파트 월드컵 카드 정보·API 응답 계약
 
-- 상태: **카드 표시 항목 확정** — 게임 시작·재조회는 #119, 투표 선택 저장·이어하기는 #122, 판 건너뛰기·선택 비율은 #133에서 구현. #218에서 현재 공개 급지와 초기 급지를 분리하고 결과 계산용 식별값을 카드 스냅샷에 추가한다. 동작과 경로는 [월드컵 게임 API](worldcup-game-api.md)를 참고한다.
+- 상태: **카드 표시 항목 확정·개발 서버 반영** — 게임 시작·재조회는 #119, 투표 선택 저장·이어하기는 #122, 판 건너뛰기·선택 비율은 #133에서 구현했다. #218에서 현재 공개 급지와 초기 급지를 분리하고 결과 계산용 식별값을 카드 스냅샷에 추가했다. 동작과 경로는 [월드컵 게임 API](worldcup-game-api.md)를 참고한다.
 - 작성일: 2026-11-02
 - 관련 이슈: [#113](https://github.com/sugkamoney/geupjido-backend/issues/113), [#218](https://github.com/sugkamoney/geupjido-backend/issues/218), [투표 정책 #109](https://github.com/sugkamoney/geupjido-backend/issues/109)
 

@@ -3,7 +3,7 @@
 - 관련 이슈: [#230](https://github.com/sugkamoney/geupjido-backend/issues/230)
 - 입력 기록: [월드컵 개인 결과 입력](worldcup-result-input.md)
 - 30판 결과: [초기 급지 순서 비교](worldcup-thirty-round-result.md)
-- 이 문서는 작업 브랜치의 API 계약이다. `main` 병합과 개발 서버 배포 여부는 별도 상태로 확인한다.
+- 2026-12-12 `main` 병합과 개발 서버 배포가 완료됐다. 현재 응답 스키마는 [개발 서버 OpenAPI](https://dev-api.geupjido.site/v3/api-docs)에서 확인한다.
 
 ## 조회와 화면 상태
 
