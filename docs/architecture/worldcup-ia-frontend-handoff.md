@@ -213,4 +213,4 @@ Content-Type: application/json
 
 ## 검증 범위
 
-2026-12-12 개발 서버 OpenAPI에서 위 월드컵 경로와 응답 스키마 필드를 확인했다. `GET /api/v1/worldcup/selections/history` 무쿠키 호출은 HTTP 200과 `page=1`, `pageSize=3`, `totalCount=0`, `totalPages=0`, `items=[]`를 반환했다. 예시의 유효 선택·30/60판 결과는 **가상 시나리오**다. 개발 DB에 실제 게임·투표를 쓰지 않았고, 프런트 실제 화면 연결의 브라우저 검증은 후속 IA-09에서 한다.
+2026-12-12 개발 서버 OpenAPI에서 위 월드컵 경로와 응답 스키마 필드를 확인했다. `GET /api/v1/worldcup/selections/history` 무쿠키 호출은 HTTP 200과 `page=1`, `pageSize=3`, `totalCount=0`, `totalPages=0`, `items=[]`를 반환했다. 예시의 유효 선택·30/60판 결과는 **가상 시나리오**다. 개발 DB에 실제 게임·투표를 쓰지 않았다. [IA-09 백엔드 검증](../history/2026-12-12-worldcup-ia-backend-verification.md)은 로컬 PostGIS와 격리 DB의 HTTP 투표·발행을 확인했다. 프런트 실제 화면 연결의 브라우저 검증은 프런트 연동 뒤 별도로 남는다.
