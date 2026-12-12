@@ -125,9 +125,9 @@ class WorldcupGameServiceTest {
 
 	private GeneratedMatchGame gameWithOneMatchup() {
 		MatchCard left = new MatchCard("left", "왼쪽", "서울", "권역", new BigDecimal("2.0"),
-			100, 2000, null);
+			100, 2000, null, "zone", "seoul", new BigDecimal("2.0"));
 		MatchCard right = new MatchCard("right", "오른쪽", "서울", "권역", new BigDecimal("2.0"),
-			100, 2000, null);
+			100, 2000, null, "zone", "seoul", new BigDecimal("2.0"));
 		return new GeneratedMatchGame("zone", new BigDecimal("0.2"),
 			List.of(new Matchup(MatchType.WITHIN_ZONE, left, right)));
 	}

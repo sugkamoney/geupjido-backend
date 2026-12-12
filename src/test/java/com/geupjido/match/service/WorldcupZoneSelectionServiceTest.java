@@ -76,6 +76,6 @@ class WorldcupZoneSelectionServiceTest {
 
 	private MatchZoneCandidate candidate(String id, String tier, long count) {
 		return new MatchZoneCandidate(id, "11170", id, new BigDecimal(tier),
-			127.0, 37.0, count);
+			new BigDecimal(tier), 127.0, 37.0, count);
 	}
 }
