@@ -51,6 +51,7 @@ Safari는 HTTP `localhost`에 대한 `Secure` 쿠키 예외를 지원하지 않�
 | 10 | `GET /api/v1/worldcup/results/30` | 오늘 일반 월드컵 첫 30판의 초기 급지 순서 비교 결과. 30판 완료 후 재조회 가능 |
 | 11 | `GET /api/v1/worldcup/results/60` | 오늘 일반 월드컵 1~60판의 성향·4지표 결과. 60판 완료 후 재조회 가능 |
 | 12 | `GET /api/v1/worldcup/selections/map` | 첫 선택부터 지난 날짜까지 누적한 내 선택 지도. 30판 전에도 조회 가능 |
+| 13 | `GET /api/v1/worldcup/selections/history?page=1&zoneId={zoneId}` | 내 실제 선택 최신 100건을 3건씩 조회. `zoneId`를 주면 해당 권역의 권역 간 대결만 표시 |
 
 선택 요청 본문은 `{"selectedComplexId":"<현재 판의 left 또는 right complexId>"}`다. 시작 응답은 새 게임이면 201, **같은 흐름의** 기존 게임을 이어가면 200이다. 일반 월드컵과 권역 단지 비교는 각각의 시작·조회·판 확정 경로를 사용한다. 게임 응답의 `matchups`는 고정된 10판이며, `nextRoundNumber`, `selections`, `skips`, `completed`로 진행 상태를 표시한다. 선택·건너뛰기 응답의 `roundResult`에 공개 가능한 좌우 선택 비율이 포함된다. 응답 DTO의 전체 필드는 OpenAPI JSON을 기준으로 확인한다.
 
@@ -59,6 +60,8 @@ Safari는 HTTP `localhost`에 대한 `Secure` 쿠키 예외를 지원하지 않�
 `progress`는 한국 시간 오늘의 일반 월드컵에서 투표하거나 건너뛴 판만 센다. `completedRounds`, `remainingRounds`, `nextMilestone`, `roundsUntilNextMilestone`을 사용한다. 쿠키가 없어도 0으로 응답하며, 권역 안 단지 비교는 이 수와 일반 월드컵 하루 6게임 한도에 영향을 주지 않는다. 10·20·40·50판은 10판 완료, 30·60판은 개인 결과 진입 시점이다. 현재 게임의 `completed`와 함께 판단해야 새 10판을 시작한 직후 완료 화면이 다시 뜨지 않는다. 경계별 실제 값과 자정 처리 방법은 [월드컵 게임 API의 10판 경계](worldcup-game-api.md#새-월드컵-ia의-10판-경계)를 참조한다. 결과 내용은 [30판 API](worldcup-thirty-round-result.md)와 [60판 API](worldcup-sixty-round-result.md)에서 읽는다. 첫 판부터 열 수 있는 [누적 내 선택 지도](worldcup-selection-map-api.md)는 오늘 진행 수와 별개다.
 
 타임라인은 공개 조회라 쿠키 없이도 호출할 수 있다. 같은 브라우저가 `gjd_uid` 쿠키를 보내면 본인 표에 `mine=true`, `displayName=나`를 돌려준다. 양쪽 단지·권역, 선택 단지 ID, 선택 시각을 사용해 시안의 대결 줄을 그린다. 상세 계약은 [월드컵 타임라인 API](worldcup-timeline-api.md)를 참조한다. 지도 권역의 전체 단지 순위는 `GET /api/v1/map/zones/{zoneId}`를 사용한다.
+
+내 선택 기록은 공개 타임라인과 달리 `gjd_uid`의 일반 월드컵 선택만 반환한다. 전체 목록은 같은 권역 대진도 포함하지만 지도 권역 필터는 다른 권역과의 대결만 남긴다. 필터 뒤 최신 100건, `page=1`부터 3건씩이다. `selectedAt`과 카드 정보는 당시 저장값이고, `consensus`는 현재 단지 쌍의 같은 선택 비율이다. 서로 다른 방문자 10명 전에는 `COLLECTING`으로 비율과 유효표 수를 모두 숨긴다. 상세 필드·빈 페이지·오류 계약은 [개인 선택 기록 API](worldcup-personal-history-api.md)를 참조한다.
 
 2026-11-14 첫 `main` 자동 배포 후 개발 서버의 OpenAPI JSON에 타임라인 경로가 노출되고, 제거한 월드컵 권역 순위 경로는 사라진 것을 확인했다. [배포 검증 기록](dev-auto-deployment.md#첫-자동-배포-확인)
 
