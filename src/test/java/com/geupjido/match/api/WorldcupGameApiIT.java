@@ -1,5 +1,6 @@
 package com.geupjido.match.api;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -22,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.geupjido.match.model.MatchZoneCandidate;
 import com.geupjido.match.repository.MatchCandidateRepository;
 import com.geupjido.match.repository.WorldcupGameRepository;
@@ -88,7 +90,16 @@ class WorldcupGameApiIT {
 
 		UUID anonymousId = UUID.fromString(setCookie.split("[=;]")[1]);
 		JsonNode created = objectMapper.readTree(start.getContentAsString());
+		JsonNode leftCard = created.at("/matchups/0/left");
+		assertThat(leftCard.path("zoneId").asText()).isEqualTo(zoneId);
+		assertThat(leftCard.path("regionCode").asText()).isIn("seoul", "gyeonggi", "incheon");
+		assertThat(leftCard.path("initialTier").isNumber()).isTrue();
 		assertThat(gameRepository.findLatestByAnonymousId(anonymousId)).isPresent();
+		BigDecimal changedTier = leftCard.path("initialTier").decimalValue()
+			.compareTo(new BigDecimal("1.0")) == 0
+			? new BigDecimal("2.0") : new BigDecimal("1.0");
+		jdbcTemplate.update("UPDATE zone SET tier = ?, initial_tier = ? WHERE id = ?",
+			changedTier, changedTier, zoneId);
 
 		var current = mockMvc.perform(get("/api/v1/worldcup/zones/{zoneId}/games/current", zoneId)
 				.cookie(new Cookie(AnonymousVisitorCookie.NAME, anonymousId.toString())))
@@ -101,6 +112,38 @@ class WorldcupGameApiIT {
 				.cookie(new Cookie(AnonymousVisitorCookie.NAME, UUID.randomUUID().toString())))
 			.andExpect(status().isNotFound())
 			.andExpect(jsonPath("$.code").value("GAME_NOT_FOUND"));
+	}
+
+	@Test
+	void 이전_형식의_대진_JSON은_초기_급지를_추정하지_않고_재조회한다() throws Exception {
+		UUID anonymousId = UUID.randomUUID();
+		Cookie cookie = new Cookie(AnonymousVisitorCookie.NAME, anonymousId.toString());
+		mockMvc.perform(post("/api/v1/worldcup/games").cookie(cookie))
+			.andExpect(status().isCreated());
+		long gameId = gameRepository.findLatestByAnonymousId(anonymousId).orElseThrow().id();
+		String stored = jdbcTemplate.queryForObject(
+			"SELECT matchups::text FROM worldcup_game WHERE id = ?", String.class, gameId);
+		JsonNode matchups = objectMapper.readTree(stored);
+		for (JsonNode matchup : matchups) {
+			((ObjectNode) matchup.path("left"))
+				.remove(List.of("zoneId", "regionCode", "initialTier"));
+			((ObjectNode) matchup.path("right"))
+				.remove(List.of("zoneId", "regionCode", "initialTier"));
+		}
+		jdbcTemplate.update("UPDATE worldcup_game SET matchups = CAST(? AS jsonb) WHERE id = ?",
+			objectMapper.writeValueAsString(matchups), gameId);
+
+		var response = mockMvc.perform(get("/api/v1/worldcup/games/current").cookie(cookie))
+			.andExpect(status().isOk()).andReturn().getResponse();
+		JsonNode reopened = objectMapper.readTree(response.getContentAsString());
+		for (String side : List.of("left", "right")) {
+			JsonNode oldCard = reopened.at("/matchups/0/" + side);
+			for (String newField : List.of("zoneId", "regionCode", "initialTier")) {
+				assertThat(oldCard.path(newField).isNull()
+					|| oldCard.path(newField).isMissingNode()).isTrue();
+			}
+			assertThat(oldCard.path("zoneTier").isNumber()).isTrue();
+		}
 	}
 
 	@Test
@@ -474,6 +517,8 @@ class WorldcupGameApiIT {
 			.path("get").path("tags").get(0).asText()).isEqualTo("지도");
 		assertThat(document.path("paths").path("/api/v1/rankings/zones")
 			.path("get").path("tags").get(0).asText()).isEqualTo("랭킹");
+		assertThat(document.path("components").path("schemas").path("MatchCard")
+			.path("properties").has("initialTier")).isTrue();
 		var paths = document.path("paths").fields();
 		while (paths.hasNext()) {
 			var path = paths.next();

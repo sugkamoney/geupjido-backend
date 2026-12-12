@@ -7,7 +7,8 @@ public record MatchZoneCandidate(
 	String zoneId,
 	String cityId,
 	String zoneName,
-	BigDecimal tier,
+	BigDecimal currentTier,
+	BigDecimal initialTier,
 	double longitude,
 	double latitude,
 	long activeComplexCount

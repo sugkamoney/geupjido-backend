@@ -1,6 +1,6 @@
 # 월드컵 게임 시작·선택·건너뛰기·이어하기 API
 
-- 관련 이슈: [#119](https://github.com/sugkamoney/geupjido-backend/issues/119), [#122](https://github.com/sugkamoney/geupjido-backend/issues/122), [#130](https://github.com/sugkamoney/geupjido-backend/issues/130), [#133](https://github.com/sugkamoney/geupjido-backend/issues/133), [#193](https://github.com/sugkamoney/geupjido-backend/issues/193)
+- 관련 이슈: [#119](https://github.com/sugkamoney/geupjido-backend/issues/119), [#122](https://github.com/sugkamoney/geupjido-backend/issues/122), [#130](https://github.com/sugkamoney/geupjido-backend/issues/130), [#133](https://github.com/sugkamoney/geupjido-backend/issues/133), [#193](https://github.com/sugkamoney/geupjido-backend/issues/193), [#218](https://github.com/sugkamoney/geupjido-backend/issues/218)
 - 대진 선정 기준: [월드컵 10판 대진 생성](worldcup-match-generation.md)
 - 카드 필드 기준: [월드컵 카드 정보 계약](worldcup-card-api-contract.md)
 - 권역 선택 목록과 인접 대체 권역 조회: [월드컵 권역 선택 API](worldcup-zone-selection-api.md)
@@ -38,7 +38,7 @@
 
 ## 응답 구조
 
-`baseZoneId`, `tierRangeUsed`, `matchups`, `selections`, `skips`, `nextRoundNumber`, `completed`를 반환한다. `matchups`는 표시 순서대로 10개이며 각 항목의 `roundNumber`는 1부터 10까지다. `type`은 `CROSS_ZONE` 또는 `WITHIN_ZONE`이고 `left`와 `right`는 #113 카드 계약의 단지 ID, 이름, 시·구, 권역, 급지, 세대수, 승인 연도, 대표 거래 면적·가격·계약일을 담는다. `selections`는 저장된 판 번호·선택 단지 ID·선택 시각, `skips`는 건너뛴 판 번호·시각이다. 완료 전 `nextRoundNumber`는 선택 수와 건너뛰기 수를 합친 다음 판 번호이고 완료 뒤에는 `null`이다. JPA 엔티티는 응답에 사용하지 않는다.
+`baseZoneId`, `tierRangeUsed`, `matchups`, `selections`, `skips`, `nextRoundNumber`, `completed`를 반환한다. `matchups`는 표시 순서대로 10개이며 각 항목의 `roundNumber`는 1부터 10까지다. `type`은 `CROSS_ZONE` 또는 `WITHIN_ZONE`이고 `left`와 `right`는 #113·#218 카드 계약의 단지 ID, 이름, 시·구, 권역 ID·지역 코드, 생성 당시 현재 급지(`zoneTier`)와 초기 급지(`initialTier`), 세대수, 승인 연도, 대표 거래 면적·가격·계약일을 담는다. 이전 형식으로 저장된 게임의 새 필드는 `null`일 수 있다. `selections`는 저장된 판 번호·선택 단지 ID·선택 시각, `skips`는 건너뛴 판 번호·시각이다. 완료 전 `nextRoundNumber`는 선택 수와 건너뛰기 수를 합친 다음 판 번호이고 완료 뒤에는 `null`이다. JPA 엔티티는 응답에 사용하지 않는다.
 
 선택·건너뛰기 응답에는 `roundResult: {"roundNumber":1,"available":true,"leftPercent":60,"rightPercent":40}`을 추가한다. 비율을 숨기는 경우 `available`은 `false`, 두 퍼센트는 `null`이다. 시작·재조회 응답의 `roundResult`는 `null`이다. 좌우 비율은 **응답 대진의 좌우 순서**에 대응하며 정수로 반올림하고 합계가 항상 100이 되게 한다. `Cache-Control: no-store`를 적용한다.
 
@@ -46,7 +46,7 @@
 
 ## 저장과 검증 범위
 
-`V19__create_worldcup_game.sql`은 게임 소유 익명 식별자, 기준 권역 ID, 사용한 급지 범위, 10판 카드 스냅샷, 시작 시각을 저장한다. `V20__create_worldcup_vote.sql`은 게임 완료 시각과 판별 선택 기록을 추가한다. 선택 기록에는 두 후보의 단지 ID, 선택한 단지 ID, 선택 시각을 남긴다. `(game_id, round_number)` 기본 키가 한 판의 중복 기록을 막는다. 단지 가격이나 권역 급지가 나중에 바뀌어도 저장된 대진과 선택은 바뀌지 않는다.
+`V19__create_worldcup_game.sql`은 게임 소유 익명 식별자, 기준 권역 ID, 사용한 **초기 급지** 범위, 10판 카드 스냅샷, 시작 시각을 저장한다. #218은 새 게임의 JSON 카드에 초기 급지·권역 ID·지역 코드를 더하며 기존 스키마나 이미 적용한 마이그레이션을 바꾸지 않는다. `V20__create_worldcup_vote.sql`은 게임 완료 시각과 판별 선택 기록을 추가한다. 선택 기록에는 두 후보의 단지 ID, 선택한 단지 ID, 선택 시각을 남긴다. `(game_id, round_number)` 기본 키가 한 판의 중복 기록을 막는다. 단지 가격이나 권역 급지가 나중에 바뀌어도 저장된 대진과 선택은 바뀌지 않는다.
 
 `V22__snapshot_worldcup_vote_zone.sql`은 각 선택에 당시 두 단지의 권역 ID를 추가한다. 기존 선택은 현재 단지 권역으로 한 번 보정하고, 앞으로는 선택을 저장하는 순간의 권역을 함께 기록한다. 집계 조회는 이 저장된 권역을 사용하므로 이후 단지의 권역이 바뀌어도 과거 표의 권역이 바뀌지 않는다. 기존 선택의 단지나 권역을 찾을 수 없다면 마이그레이션에서 실패하므로 해당 기록을 먼저 확인해야 한다.
 
