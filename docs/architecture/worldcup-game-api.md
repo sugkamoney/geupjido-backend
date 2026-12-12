@@ -50,6 +50,8 @@
 
 `nextMilestone`은 **앞으로 도달할** 30·60판을 뜻한다. 따라서 30판을 막 마친 순간에도 값은 60이며, 30판 결과를 열 수 있는지는 `completedRounds >= 30`으로 판단한다. 30판 결과 내용은 `GET /api/v1/worldcup/results/30`에서 읽는다. [30판 계산·응답 계약](worldcup-thirty-round-result.md)을 참조한다. 60판을 마치면 `GET /api/v1/worldcup/results/60`에서 [성향·4지표 결과](worldcup-sixty-round-result.md)를 읽는다.
 
+첫 권역 간 실제 선택부터 지난 날짜까지 누적한 개인 지도는 `GET /api/v1/worldcup/selections/map`에서 읽는다. [권역별 비교·선택 수와 표시 단계 계약](worldcup-selection-map-api.md)을 참조한다. 이 지도는 오늘의 30·60판 결과와 다른 전체 기간 집계다.
+
 10판 완료 화면에서 `[10판 더 비교하기]`를 누르면 `POST /games`로 다음 게임을 만든다. 이때 `/progress`의 확정 판 수는 새 게임에서 첫 판을 선택하거나 건너뛰기 전까지 그대로이지만, `/games/current`는 새 게임의 `completed=false`, `nextRoundNumber=1`을 반환한다. 그러므로 진행 판 수만 보고 10판 완료 화면을 다시 띄우지 말고 **현재 게임의 완료 상태도** 확인한다. 미완료 게임에서 중단했다가 다시 열면 `POST /games`는 같은 게임을 `200 OK`로 이어가며 저장된 `nextRoundNumber`부터 보여준다. 같은 판의 동일 요청을 다시 보내도 확정 판 수는 늘지 않는다.
 
 60판째 요청 직후에는 그 요청이 완료를 알리므로 60판 결과로 이동한다. 이후 월드컵 창에 다시 들어오면 `/progress`의 `completedRounds=60`을 보고 “오늘은 여기까지”를 보여줄 수 있다. 서버는 두 진입 경로 모두 동일한 60판 진행 상태를 반환하므로, **방금 완료한 직후인지 재진입인지**는 클라이언트의 요청 흐름으로 구별한다. 새 게임 시작은 `429 DAILY_GAME_LIMIT_REACHED`지만 `/games/current`는 마지막 완료 게임을 계속 반환한다.
