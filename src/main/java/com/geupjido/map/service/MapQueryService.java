@@ -1,14 +1,9 @@
 package com.geupjido.map.service;
 
-import java.time.Clock;
-import java.time.Instant;
-import java.time.ZoneId;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.scheduling.support.CronExpression;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,20 +18,13 @@ import com.geupjido.map.repository.MapQueryRepository;
 @Transactional(readOnly = true)
 public class MapQueryService {
 
-	private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
 	private final MapQueryRepository repository;
-	private final Clock clock;
-	private final boolean scheduleEnabled;
-	private final CronExpression schedule;
+	private final NextScheduledAtProvider nextScheduledAtProvider;
 
-	public MapQueryService(MapQueryRepository repository, Clock clock,
-		@Value("${app.worldcup-rating.schedule-enabled:false}") boolean scheduleEnabled,
-		@Value("${app.worldcup-rating.schedule-cron:0 0 */3 * * *}") String cron
-	) {
+	public MapQueryService(MapQueryRepository repository,
+		NextScheduledAtProvider nextScheduledAtProvider) {
 		this.repository = repository;
-		this.clock = clock;
-		this.scheduleEnabled = scheduleEnabled;
-		this.schedule = CronExpression.parse(cron);
+		this.nextScheduledAtProvider = nextScheduledAtProvider;
 	}
 
 	public List<MapView.City> cities() {
@@ -89,20 +77,12 @@ public class MapQueryService {
 
 	public MapView.Status status() {
 		MapView.Status current = repository.status();
-		Instant next = null;
-		if (scheduleEnabled) {
-			// cron 식은 한국 시간을 기준으로 해석한다. 로컬처럼 예약 실행이 꺼져
-			// 있으면 '다음 반영' 시각을 임의로 약속하지 않고 null로 준다.
-			var nextLocal = schedule.next(clock.instant().atZone(SEOUL).toLocalDateTime());
-			if (nextLocal != null) {
-				next = nextLocal.atZone(SEOUL).toInstant();
-			}
-		}
 		return new MapView.Status(current.zoneCount(),
 			current.initialTierZoneCount(), current.missingInitialTierZoneCount(),
 			current.voteBasedZoneCount(), current.collectingZoneCount(),
 			current.initialGradeCounts(), current.validVoteCount(),
-			current.participantCount(), current.lastCompletedAt(), next);
+			current.participantCount(), current.lastCompletedAt(),
+			nextScheduledAtProvider.nextScheduledAt());
 	}
 
 	private static String normalize(String value) {
