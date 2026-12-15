@@ -12,6 +12,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,6 +27,7 @@ import com.geupjido.match.repository.MatchCandidateRepository;
 
 /** 활성 단지와 초기 급지의 한 시점 스냅샷에서 월드컵 10판을 생성한다. */
 @Service
+@Profile("!e2e")
 public class MatchGenerationService {
 
 	private static final BigDecimal EXTENDED_TIER_RANGE = new BigDecimal("0.3");

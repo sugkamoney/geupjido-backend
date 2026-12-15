@@ -1,0 +1,35 @@
+spring:
+  config:
+    activate:
+      on-profile: e2e
+  datasource:
+    url: jdbc:postgresql://postgres:5432/geupjido_e2e
+    username: geupjido_e2e
+    password: geupjido-e2e-local
+  flyway:
+    baseline-on-migrate: true
+    baseline-version: 0
+    locations: classpath:db/migration,classpath:db/e2e
+  data:
+    redis:
+      host: redis
+      port: 6379
+  jpa:
+    hibernate:
+      ddl-auto: validate
+
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+
+app:
+  anonymous-cookie:
+    secure: ${E2E_COOKIE_SECURE:false}
+  worldcup-cors:
+    allowed-origins: http://localhost:5173,http://localhost:5175,https://localhost:8443
+  worldcup-rating:
+    schedule-enabled: false
+  weekly-report:
+    schedule-enabled: false
