@@ -3,6 +3,7 @@ package com.geupjido.match.repository;
 import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -89,7 +90,7 @@ public class JdbcWorldcupGameRepository implements WorldcupGameRepository {
 		    (game_id, round_number, left_complex_id, right_complex_id, selected_complex_id,
 		     selected_at, left_zone_id, right_zone_id)
 		SELECT :gameId, :roundNumber, :leftComplexId, :rightComplexId, :selectedComplexId,
-		       GREATEST(clock_timestamp(), game.started_at), left_complex.zone_id, right_complex.zone_id
+		       GREATEST(:selectedAt, game.started_at), left_complex.zone_id, right_complex.zone_id
 		FROM worldcup_game AS game
 		JOIN complex AS left_complex
 		    ON left_complex.id = :leftComplexId AND left_complex.zone_id IS NOT NULL
@@ -104,13 +105,16 @@ public class JdbcWorldcupGameRepository implements WorldcupGameRepository {
 
 	private final NamedParameterJdbcTemplate jdbcTemplate;
 	private final ObjectMapper objectMapper;
+	private final Clock clock;
 
 	public JdbcWorldcupGameRepository(
 		NamedParameterJdbcTemplate jdbcTemplate,
-		ObjectMapper objectMapper
+		ObjectMapper objectMapper,
+		Clock clock
 	) {
 		this.jdbcTemplate = jdbcTemplate;
 		this.objectMapper = objectMapper;
+		this.clock = clock;
 	}
 
 	@Override
@@ -240,6 +244,7 @@ public class JdbcWorldcupGameRepository implements WorldcupGameRepository {
 				.addValue("leftComplexId", leftComplexId)
 				.addValue("rightComplexId", rightComplexId)
 				.addValue("selectedComplexId", selectedComplexId)
+				.addValue("selectedAt", nowUtc())
 		);
 		if (inserted != 1) {
 			throw new IllegalStateException("이미 저장된 판의 선택을 다시 기록할 수 없습니다.");
@@ -250,10 +255,11 @@ public class JdbcWorldcupGameRepository implements WorldcupGameRepository {
 	public void saveSkip(long gameId, int roundNumber) {
 		int inserted = jdbcTemplate.update(
 			"INSERT INTO worldcup_skip (game_id, round_number, skipped_at) "
-				+ "SELECT id, :roundNumber, GREATEST(clock_timestamp(), started_at) "
+				+ "SELECT id, :roundNumber, GREATEST(:skippedAt, started_at) "
 				+ "FROM worldcup_game WHERE id = :gameId",
 			new MapSqlParameterSource("gameId", gameId)
 				.addValue("roundNumber", roundNumber)
+				.addValue("skippedAt", nowUtc())
 		);
 		if (inserted != 1) {
 			throw new IllegalStateException("건너뛴 판을 저장할 수 없습니다.");
@@ -263,13 +269,18 @@ public class JdbcWorldcupGameRepository implements WorldcupGameRepository {
 	@Override
 	public void complete(long gameId) {
 		int updated = jdbcTemplate.update(
-			"UPDATE worldcup_game SET completed_at = GREATEST(clock_timestamp(), started_at) "
+			"UPDATE worldcup_game SET completed_at = GREATEST(:completedAt, started_at) "
 				+ "WHERE id = :gameId AND completed_at IS NULL",
 			new MapSqlParameterSource("gameId", gameId)
+				.addValue("completedAt", nowUtc())
 		);
 		if (updated != 1) {
 			throw new IllegalStateException("월드컵 게임을 완료할 수 없습니다.");
 		}
+	}
+
+	private OffsetDateTime nowUtc() {
+		return OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
 	}
 
 	private Optional<WorldcupGameState> findLatest(UUID anonymousId, String sql) {

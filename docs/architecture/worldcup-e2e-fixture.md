@@ -2,7 +2,7 @@
 
 - 구현 이슈: [#246](https://github.com/sugkamoney/geupjido-backend/issues/246)
 - 상위 요청: [#245](https://github.com/sugkamoney/geupjido-backend/issues/245)
-- 후속 작업: 방문자·시각·발행 상태를 바꾸는 테스트 전용 제어 API
+- 제어 API 계약: [월드컵 E2E 제어 API](worldcup-e2e-control-api.md)
 
 ## 목적과 격리 경계
 
@@ -61,11 +61,11 @@ python3 -B scripts/test/worldcup-e2e-fixture-smoke.py
 
 1. 프런트의 빌드 또는 미리보기 서버를 `127.0.0.1:5173`에 띄운다. 프런트의 `/api` 프록시는 이 단계에서 사용하지 않는다.
 2. `E2E_COOKIE_SECURE=true docker compose -f compose.e2e.yml up -d --build --force-recreate --wait`로 E2E API만 `Secure` 쿠키 설정으로 다시 시작한다.
-3. 호스트에서 `caddy run --config scripts/test/e2e/Caddyfile --adapter caddyfile`을 실행한다. [Caddy 설정](../../scripts/test/e2e/Caddyfile)은 `/api/*`와 OpenAPI·헬스 경로를 E2E API로, 나머지를 프런트 미리보기로 전달한다.
+3. 호스트에서 `caddy run --config scripts/test/e2e/Caddyfile --adapter caddyfile`을 실행한다. [Caddy 설정](../../scripts/test/e2e/Caddyfile)은 `/api/*`, `/__e2e/*`와 OpenAPI·헬스 경로를 E2E API로, 나머지를 프런트 미리보기로 전달한다.
 4. Caddy의 로컬 CA를 시험 브라우저가 신뢰하도록 `caddy trust`를 실행하고 `https://localhost:8443`으로 접속한다. CI에서 인증서를 신뢰할 수 없으면 Playwright의 해당 테스트 컨텍스트에 `ignoreHTTPSErrors`를 설정한다.
 
 이때 페이지와 `/api` 요청의 출처가 모두 `https://localhost:8443`이어야 한다. 백엔드가 발급한 `Secure; HttpOnly; SameSite=Lax` 쿠키를 프런트 JavaScript에서 직접 읽지 않고 브라우저가 다음 요청에 보내는지 확인한다. Caddy는 WebKit 검증용 선택 사항이다. 로컬 Caddy 설치와 인증서 신뢰 작업은 이 절차를 실행하는 PC에만 영향을 준다.
 
-## 후속 제어 API와의 경계
+## 제어 API와의 경계
 
-이 단계에는 전체 초기화 HTTP API, 시각 이동, 29·30·59·60판 사전 구성, 방문자 9·10명 비율 설정, 급지 발행 실행 API가 없다. 현재는 볼륨 초기화로만 시작 상태를 되돌린다. 후속 이슈에서 제어 API를 설계할 때도 이 격리 환경에서만 활성화하고 공유 개발·운영 프로필에는 노출하지 않는다. 네트워크 오류와 화면 전환 시간은 프런트 Playwright에서 검증한다.
+게임·투표·급지 상태를 초기화하거나 설정할 때는 [#250 제어 API](worldcup-e2e-control-api.md)를 사용한다. 시드 SQL 자체를 변경한 경우에는 볼륨을 지워 다시 시작한다. 제어 API는 격리 인스턴스의 `e2e` 프로필에서만 사용한다. 네트워크 오류와 화면 전환 시간은 프런트 Playwright에서 검증한다.

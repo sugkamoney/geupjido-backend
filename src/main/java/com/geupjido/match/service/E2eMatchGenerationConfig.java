@@ -14,7 +14,13 @@ import com.geupjido.match.repository.MatchCandidateRepository;
 public class E2eMatchGenerationConfig {
 
 	@Bean
-	MatchGenerationService matchGenerationService(MatchCandidateRepository repository) {
-		return new MatchGenerationService(repository, new Random(246L));
+	Random e2eMatchRandom() {
+		return new Random(246L);
+	}
+
+	@Bean
+	MatchGenerationService matchGenerationService(MatchCandidateRepository repository,
+		Random e2eMatchRandom) {
+		return new MatchGenerationService(repository, e2eMatchRandom);
 	}
 }
