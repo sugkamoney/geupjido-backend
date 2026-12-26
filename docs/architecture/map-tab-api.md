@@ -9,7 +9,7 @@
 | `GET /api/v1/map/cities` | 구·시 라벨, 중심 좌표, 화면 맞춤용 경계 상자와 초기·민심 급지 평균 |
 | `GET /api/v1/map/zones?west=&south=&east=&north=` | 화면 경계와 겹치는 권역의 라벨·급지·단지 수·발행된 유효표 수 |
 | `GET /api/v1/map/complexes?west=&south=&east=&north=` | 화면 안 단지 핀. 투표 후보 여부와 무관하게 서비스 단지 전부 조회 |
-| `GET /api/v1/map/zones/{zoneId}` | 선택한 권역의 GeoJSON 경계와 전체 단지 목록 |
+| `GET /api/v1/map/zones/{zoneId}` | 선택한 권역의 지도 표시용 GeoJSON 경계와 전체 단지 목록 |
 | `GET /api/v1/map/search?q=` | 구 최대 3, 권역 최대 5, 단지 최대 6건 검색 |
 | `GET /api/v1/map/status` | 발행 시점의 참여·유효표·전환 권역 수와 다음 예약 집계 시각 |
 
@@ -32,14 +32,33 @@
 
 ## 프런트 지도 이동·라벨 배치 계약
 
-- 권역 공통 응답 `MapZone`의 `areaSquareMeters`는 `zone.polygon` 전체의 면적을 **㎡**로 계산한 양수다. WGS84의 경위도를 제곱도 단위로 계산하지 않고 PostGIS geography 면적을 사용한다. 다중 면을 합하고 내부 링(hole)을 제외한다. 목록·검색·상세는 같은 권역 조회식을 재사용하므로 같은 값을 반환한다. 이 값은 경계 상자의 면적이 아니다.
+- 권역 공통 응답 `MapZone`의 `areaSquareMeters`는 원본 `zone.polygon`의 면적을 **㎡**로 계산한 양수다. PostGIS geography가 다중 면을 합하고 내부 링(hole)을 제외한다. 목록·검색·상세는 같은 값을 반환한다. 권역과 지도 범위의 교차 판정, 단지 소속 판정에도 원본 `zone.polygon`을 사용한다.
 - 권역 상세 `complexes[]`의 `location`은 기존 단지 핀·단지 검색의 위치와 같은 DB `complex.location`에서 읽은 WGS84 점이다. 위치가 없으면 필드 자체를 유지하고 `null`로 반환한다. 핀과 단지 검색은 위치가 없는 단지를 조회하지 않는다. 상세에는 위치·가격·투표 후보 여부와 관계없이 해당 권역의 모든 단지를 유지한다.
-- 권역 상세의 `polygon`은 GeoJSON **MultiPolygon** 객체다. DB 공간 컬럼도 MultiPolygon이며, `coordinates`에는 모든 면과 내부 링을 순서대로 포함한다. 지도 목록은 이 좌표 배열을 반환하지 않는다.
+- 권역 상세의 `polygon`은 지도에서 칠할 면을 나타내는 WGS84 GeoJSON **MultiPolygon** 객체다. 공식 한강 수면을 적용한 권역은 `zone.display_polygon`을 반환한다. 표시 경계를 저장하지 않은 권역은 원본 `zone.polygon`을 반환한다. `coordinates`에는 모든 면과 내부 링을 포함한다.
 - 지도 검색어 `q`는 공백을 포함해 1~80자이며 공백만 입력할 수 없다. 구·권역 검색은 이름에서 일치가 시작되는 위치가 빠를수록, 같으면 짧은 이름과 이름·ID 순으로 정렬한다. 단지 검색도 일치 위치·공백 제거 이름 길이·이름·ID 순이다. 프런트는 검색 결과의 서버 순서를 사용한다.
 - 생성 OpenAPI의 지도 권역은 `MapZone`, 지도 상세 단지는 `MapComplex`, 랭킹 권역은 `RankingZone`으로 구분한다. 응답 필드는 항상 존재하며 값이 없을 수 있는 필드만 `null`을 허용한다. 지도 상세의 `zoneRank`·`score`·`price`·`representativeArea`·`lastDealDate`·`approvalDate`·`location`, 권역의 `initialTier`·`voteTier`·`initialRank`·`voteRank`가 해당한다. 지도 `400`과 상세 `404`는 `{code,message}` 응답을 사용한다.
 - 이 변경은 기존 GET 경로와 필드 의미·목록 정렬을 유지한 필드 추가다. 프런트는 병합·개발 서버 배포가 완료된 `main` 커밋의 `/v3/api-docs`를 고정해 타입을 생성해야 한다. PR 브랜치의 명세나 배포 전 `/v3/api-docs`를 새 계약으로 취급하지 않는다.
 
 실제 HTTP 응답 확인에는 `python3 -B scripts/test/map-api-contract-smoke.py http://127.0.0.1:18080`을 사용한다. 이 검증은 전체 서비스 권역의 단지 수와 실제 지도 핀 수를 먼저 비교해 좌표 누락을 감지한다. 이어 권역 목록·검색·상세의 면적, 상세·핀·검색의 단지 좌표, GeoJSON, 생성 OpenAPI와 400·404 오류를 읽기 요청만으로 대조한다. 로컬에서 Redis를 실행하지 않아 종합 health가 `DOWN`이어도 지도 조회를 검증할 수 있도록 애플리케이션 liveness를 확인한다. 위치가 없는 단지의 `location:null`은 로컬 PostGIS 통합 테스트에서 거래·순위·목록 순서를 유지한 채 검증한다.
+
+## 공식 한강 수면 적용
+
+`V34` 마이그레이션은 `zone.display_polygon`을 추가한다. `scripts/location/apply_han_river_display_boundary.py`에 공식 한강 수면 파일과 검토한 권역 ID를 넘기면 PostGIS가 여러 수면 도형을 하나로 합쳐 원본 권역에서 교차 영역을 뺀다. 결과는 응답의 경위도 소수점 6자리와 같은 정밀도로 정리하고 유효한 MultiPolygon으로 저장한다. 원본 경계가 바뀌면 표시 경계를 비우므로, 새 원본을 확인한 뒤 같은 절차로 다시 적용한다.
+
+입력 파일은 환경공간정보서비스 세분류 토지피복 `lv3_2025y`의 하천(`l3_code=711`) 중 대상 권역의 한강 수면만 담은 WGS84 GeoJSON `FeatureCollection`이다. 권역과 겹치는 하천 도형을 빠짐없이 확인하고 `properties.l3_code`를 보존한다. 원본 SHP의 좌표계가 다르면 WGS84로 변환한 RFC 7946 GeoJSON을 사용한다. [공식 레이어](https://aid.mcee.go.kr/api/land.do) · [토지피복 분류 기준](https://aid.mcee.go.kr/intro/land.do)
+
+마이그레이션이 적용된 로컬 DB에서 우선 롤백 모드로 실행한다.
+
+```bash
+python3 -B scripts/location/apply_han_river_display_boundary.py \
+  --water-geojson data/location/boundary/official-han-river-apgujeong-2025.geojson \
+  --zone-id gangnam-apgujeong \
+  --container geupjido-postgres --db-user postgres --database geupjido
+```
+
+출력의 `official_water_square_meters`는 원본 권역과 공식 수면이 겹친 면적이다. `polygon_count`와 `hole_count`는 결과의 면과 내부 링 수다. `pins_outside_after`는 원래 권역 안에 있었다가 표시 경계 밖이 되는 단지 핀 수다. 이 값과 대조 좌표를 검토한 뒤 `--apply`를 붙이면 저장한다. 여러 권역을 적용할 때는 공식 데이터가 해당 구간을 모두 포함하는지 확인하고 `--zone-id`를 권역마다 지정한다. 컨테이너 밖의 `psql`을 사용한다면 `--container`를 빼고 표준 PostgreSQL 접속 설정을 사용한다.
+
+적용 파일은 Git에서 제외한다. 새 환경에서 화면에 반영하려면 마이그레이션과 함께 해당 환경 DB에 검토한 파일을 적재한다. 경계와 대조 좌표는 [한강 수면 제외 검증 기록](../history/2026-12-26-han-river-display-boundary.md)에 있다.
 
 ## 급지와 단지 순위
 

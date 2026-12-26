@@ -148,9 +148,9 @@ public class MapQueryRepository {
 		if (zones.isEmpty()) {
 			return Optional.empty();
 		}
-		// 경계 도형은 선택한 권역 한 곳에서만 GeoJSON으로 변환한다.
+		// 선택한 권역의 표시용 경계를 GeoJSON으로 변환한다. 미적용 권역은 원본을 표시한다.
 		String polygon = jdbcTemplate.queryForObject(
-			"SELECT ST_AsGeoJSON(polygon, 6) FROM zone WHERE id = ?",
+			"SELECT ST_AsGeoJSON(COALESCE(display_polygon, polygon), 6) FROM zone WHERE id = ?",
 			String.class, zoneId);
 		return Optional.of(new MapView.ZoneDetail(zones.getFirst(), polygon,
 			complexes(zoneId)));
