@@ -10,7 +10,7 @@ public record WorldcupPersonalChoice(
 	Candidate right,
 	String selectedComplexId
 ) {
-	public record Candidate(String complexId, String name, String zoneId, String zoneName) {
+	public record Candidate(String complexId, String name, String zoneId, String zoneName, String cityName) {
 	}
 
 	public WorldcupPairKey pair() {
