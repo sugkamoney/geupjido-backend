@@ -54,6 +54,15 @@ public class WorldcupSixtyRoundResultRepository {
 			.stream().findFirst();
 	}
 
+	public Optional<LocalDate> findLatestDate(UUID anonymousId) {
+		return jdbcTemplate.query("""
+			SELECT result_date
+			FROM worldcup_latest_sixty_round_result
+			WHERE anonymous_id = :anonymousId
+			""", new MapSqlParameterSource("anonymousId", anonymousId),
+			(rs, rowNum) -> rs.getObject("result_date", LocalDate.class)).stream().findFirst();
+	}
+
 	public void saveLatest(UUID anonymousId, Instant completedAt, Dated result) {
 		try {
 			jdbcTemplate.update(SAVE_LATEST_SQL, new MapSqlParameterSource()

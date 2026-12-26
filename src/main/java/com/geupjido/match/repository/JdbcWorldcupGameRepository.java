@@ -69,15 +69,20 @@ public class JdbcWorldcupGameRepository implements WorldcupGameRepository {
 		""";
 
 	private static final String COUNT_COMPLETED_ROUNDS_SQL = """
+		WITH visitor_games AS (
+		    SELECT id
+		    FROM worldcup_game
+		    WHERE anonymous_id = :anonymousId AND mode = 'GENERAL'
+		      %s
+		)
 		SELECT (SELECT COUNT(*) FROM worldcup_vote AS vote
-		        JOIN worldcup_game AS game ON game.id = vote.game_id
-		        WHERE game.anonymous_id = :anonymousId AND game.mode = 'GENERAL'
-		          AND game.started_at >= :fromInclusive AND game.started_at < :toExclusive)
+		        JOIN visitor_games AS game ON game.id = vote.game_id)
 		     + (SELECT COUNT(*) FROM worldcup_skip AS skip
-		        JOIN worldcup_game AS game ON game.id = skip.game_id
-		        WHERE game.anonymous_id = :anonymousId AND game.mode = 'GENERAL'
-		          AND game.started_at >= :fromInclusive AND game.started_at < :toExclusive)
+		        JOIN visitor_games AS game ON game.id = skip.game_id)
 		""";
+	private static final String COUNT_DAILY_COMPLETED_ROUNDS_SQL = COUNT_COMPLETED_ROUNDS_SQL.formatted(
+		"AND started_at >= :fromInclusive AND started_at < :toExclusive");
+	private static final String COUNT_ALL_COMPLETED_ROUNDS_SQL = COUNT_COMPLETED_ROUNDS_SQL.formatted("");
 
 	private static final String FIND_LATEST_COMPLETED_DAY_SQL = """
 		SELECT CAST(game.started_at AT TIME ZONE 'Asia/Seoul' AS date) AS result_date,
@@ -239,14 +244,20 @@ public class JdbcWorldcupGameRepository implements WorldcupGameRepository {
 
 	@Override
 	public long countCompletedRounds(UUID anonymousId, Instant fromInclusive, Instant toExclusive) {
-		Long count = jdbcTemplate.queryForObject(
-			COUNT_COMPLETED_ROUNDS_SQL,
+		return countRounds(COUNT_DAILY_COMPLETED_ROUNDS_SQL,
 			new MapSqlParameterSource()
 				.addValue("anonymousId", anonymousId)
 				.addValue("fromInclusive", OffsetDateTime.ofInstant(fromInclusive, ZoneOffset.UTC))
-				.addValue("toExclusive", OffsetDateTime.ofInstant(toExclusive, ZoneOffset.UTC)),
-			Long.class
-		);
+				.addValue("toExclusive", OffsetDateTime.ofInstant(toExclusive, ZoneOffset.UTC)));
+	}
+
+	@Override
+	public long countAllCompletedRounds(UUID anonymousId) {
+		return countRounds(COUNT_ALL_COMPLETED_ROUNDS_SQL, new MapSqlParameterSource("anonymousId", anonymousId));
+	}
+
+	private long countRounds(String sql, MapSqlParameterSource parameters) {
+		Long count = jdbcTemplate.queryForObject(sql, parameters, Long.class);
 		return count == null ? 0 : count;
 	}
 

@@ -35,6 +35,8 @@ public interface WorldcupGameRepository {
 
 	long countCompletedRounds(UUID anonymousId, Instant fromInclusive, Instant toExclusive);
 
+	long countAllCompletedRounds(UUID anonymousId);
+
 	Optional<CompletedDay> findLatestCompletedDay(UUID anonymousId, int resultRounds);
 
 	void saveVote(long gameId, int roundNumber, String leftComplexId,
