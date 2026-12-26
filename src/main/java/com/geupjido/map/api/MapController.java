@@ -122,7 +122,10 @@ public class MapController {
 		@Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<MapView.Complex> complexes) {
 	}
 
-	@Schema(name = "GeoJsonMultiPolygon", description = "WGS84 GeoJSON MultiPolygon. 내부 링은 hole이다.")
+	@Schema(name = "GeoJsonMultiPolygon", description = """
+		지도 표시용 WGS84 GeoJSON MultiPolygon. 공식 하천 수면을 적용한 권역은 수면을 뺀 경계다.
+		내부 링은 hole이다.
+		""")
 	public record GeoJsonMultiPolygon(
 		@Schema(allowableValues = "MultiPolygon", requiredMode = Schema.RequiredMode.REQUIRED)
 		String type,
