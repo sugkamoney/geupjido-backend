@@ -9,17 +9,12 @@ import org.springframework.transaction.annotation.Transactional;
 import com.geupjido.match.model.WorldcupTimelineItem;
 import com.geupjido.match.model.WorldcupTimelineVote;
 import com.geupjido.match.repository.WorldcupTimelineRepository;
+import com.geupjido.user.model.AnonymousVisitorDisplay;
 
 @Service
 public class WorldcupTimelineService {
 
 	private static final int DISPLAY_LIMIT = 20;
-	private static final String[] TREES = {
-		"소나무", "은행나무", "느티나무", "단풍나무",
-		"자작나무", "벚나무", "전나무", "버드나무",
-		"감나무", "동백나무", "대나무", "측백나무",
-		"살구나무", "목련", "이팝나무", "회화나무"
-	};
 
 	private final WorldcupTimelineRepository repository;
 
@@ -37,8 +32,7 @@ public class WorldcupTimelineService {
 
 	private WorldcupTimelineItem toItem(WorldcupTimelineVote vote, UUID currentVisitorId) {
 		boolean mine = vote.anonymousId().equals(currentVisitorId);
-		String displayName = mine ? "나" : "익명의 "
-			+ TREES[Math.floorMod(vote.anonymousId().hashCode(), TREES.length)];
+		String displayName = mine ? "나" : AnonymousVisitorDisplay.name(vote.anonymousId());
 		return new WorldcupTimelineItem(displayName, mine, vote.selectedAt(),
 			vote.left(), vote.right(), vote.selectedComplexId());
 	}
