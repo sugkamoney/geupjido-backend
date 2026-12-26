@@ -3,6 +3,7 @@ package com.geupjido.match.service;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -12,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.geupjido.match.model.WorldcupResultInputRound;
 import com.geupjido.match.repository.WorldcupGameRepository;
+import com.geupjido.match.repository.WorldcupGameRepository.CompletedDay;
 import com.geupjido.match.repository.WorldcupSixtyRoundResultRepository;
 import com.geupjido.match.service.WorldcupDailyGameLimit.Day;
 import com.geupjido.match.service.WorldcupSixtyRoundResult.Dated;
@@ -54,6 +56,12 @@ public class WorldcupSixtyRoundResultService {
 	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public Dated getLatest(UUID anonymousId) {
 		return resultRepository.findLatest(anonymousId).orElseGet(() -> restoreLatest(anonymousId));
+	}
+
+	@Transactional(readOnly = true)
+	public Optional<LocalDate> findLatestCompletedDate(UUID anonymousId) {
+		return resultRepository.findLatestDate(anonymousId)
+			.or(() -> gameRepository.findLatestCompletedDay(anonymousId, RESULT_ROUNDS).map(CompletedDay::date));
 	}
 
 	private Dated restoreLatest(UUID anonymousId) {
