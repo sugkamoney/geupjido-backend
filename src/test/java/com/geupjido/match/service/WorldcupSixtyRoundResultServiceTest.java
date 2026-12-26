@@ -13,6 +13,8 @@ import com.geupjido.match.model.MatchCard;
 import com.geupjido.match.model.MatchType;
 import com.geupjido.match.model.Matchup;
 import com.geupjido.match.model.WorldcupResultInputRound;
+import com.geupjido.match.repository.WorldcupGameRepository;
+import com.geupjido.match.repository.WorldcupSixtyRoundResultRepository;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -28,7 +30,8 @@ class WorldcupSixtyRoundResultServiceTest {
 	private final WorldcupResultInputService inputService = mock(WorldcupResultInputService.class);
 	private final WorldcupSixtyRoundCalculator calculator = mock(WorldcupSixtyRoundCalculator.class);
 	private final WorldcupSixtyRoundResultService service =
-		new WorldcupSixtyRoundResultService(dailyGameLimit, inputService, calculator);
+		new WorldcupSixtyRoundResultService(dailyGameLimit, inputService, calculator,
+			mock(WorldcupGameRepository.class), mock(WorldcupSixtyRoundResultRepository.class));
 
 	@Test
 	void 쉰아홉_판까지만_확정되면_결과를_만들지_않는다() {
@@ -50,7 +53,7 @@ class WorldcupSixtyRoundResultServiceTest {
 			false, List.of(), List.of());
 		when(calculator.calculate(rounds)).thenReturn(expected);
 
-		WorldcupSixtyRoundResultService.TodayResult result = service.getToday(anonymousId);
+		WorldcupSixtyRoundResult.Dated result = service.getToday(anonymousId);
 
 		assertThat(result.date()).isEqualTo(DATE);
 		assertThat(result.result()).isSameAs(expected);

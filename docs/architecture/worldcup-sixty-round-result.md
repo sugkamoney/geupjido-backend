@@ -1,9 +1,9 @@
 # 월드컵 60판 성향·4지표 결과 API
 
-- 관련 이슈: [#230](https://github.com/sugkamoney/geupjido-backend/issues/230)
+- 관련 이슈는 [오늘 결과 #230](https://github.com/sugkamoney/geupjido-backend/issues/230)과 [마지막 완료 결과 #255](https://github.com/sugkamoney/geupjido-backend/issues/255)다.
 - 입력 기록: [월드컵 개인 결과 입력](worldcup-result-input.md)
 - 30판 결과: [초기 급지 순서 비교](worldcup-thirty-round-result.md)
-- 2026-12-12 `main` 병합과 개발 서버 배포가 완료됐다. 현재 응답 스키마는 [개발 서버 OpenAPI](https://dev-api.geupjido.site/v3/api-docs)에서 확인한다.
+- 오늘 결과 API는 2026-12-12에 개발 서버에 배포됐다. 배포된 버전의 응답 스키마는 [개발 서버 OpenAPI](https://dev-api.geupjido.site/v3/api-docs)에서 확인한다.
 
 ## 조회와 화면 상태
 
@@ -17,10 +17,25 @@
 
 한국 시간 0시가 지나면 `date`와 조회 범위가 바뀐다. 이전 날짜 결과는 이 API로 조회하지 않는다. `selectedRounds + skippedRounds = resultRounds = 60`이다. 건너뛴 판은 유형과 지표의 분모에 들어가지 않는다.
 
+### 내 기록에서 마지막 완료 결과 열기
+
+`GET /api/v1/worldcup/results/60/latest`는 같은 익명 쿠키로 가장 최근에 완료한 일반 월드컵 60판 결과를 반환한다. 본문 스키마는 오늘 결과와 같으며, `date`에는 결과를 완료한 한국 날짜가 들어간다. 새날의 진행이 60판에 도달할 때까지 직전 완료 결과를 볼 수 있다.
+
+| 조건 | 응답 |
+|---|---|
+| 마지막 60판 완료 결과 있음 | HTTP 200, `Cache-Control: no-store` |
+| 완료했지만 유형을 뒷받침하는 선택이 없음 | HTTP 200, `representativeType=null`, `shareImageAvailable=false` |
+| 쿠키가 없거나 유효하지 않음 또는 60판 완료 이력 없음 | HTTP 404, `RESULT_NOT_FOUND`. 조회 중 새 쿠키를 발급하지 않음 |
+
+`worldcup_latest_sixty_round_result`는 익명 방문자별 한 행을 보관한다. `result_date`는 일반 월드컵에 적용하는 한국 날짜, `completed_at`은 완료 시각, `result`는 계산 결과를 담은 JSONB다. 60번째 선택·넘김과 결과 저장은 같은 트랜잭션에서 이루어진다. 저장된 행은 더 최근 한국 날짜의 결과로만 교체할 수 있다.
+
+결과 행이 아직 없는 방문자가 마지막 결과를 조회하면, 기존 일반 월드컵의 선택·넘김 기록에서 가장 최근의 60판 완료일을 찾는다. 저장된 대진과 당시 선택으로 계산한 결과를 저장한 뒤 반환한다. 조회 중 새 결과가 먼저 저장되면 그 행을 반환한다.
+
 ## 응답 계약
 
 | 필드 | 의미 |
 |---|---|
+| `date` | 결과에 해당하는 한국 날짜 |
 | `representativeType`, `representativeLabel` | 대표 성향 코드·한글 이름. 여섯 유형 모두 지지 선택 `m=0`이면 `null` |
 | `strength` | 대표 성향의 판별 가능 판 `n≥5`이면서 지지율 `m/n≥70%`면 `CLEAR`, 나머지 대표 유형은 `EARLY`. 대표 유형 없으면 `null` |
 | `headline` | 대표 유형 안내 또는 `오늘은 유형을 계산할 만한 선택이 없어요` |
@@ -96,4 +111,4 @@
 
 ## 검증
 
-단위 테스트는 여섯 유형의 복수 해당, 정확히 20% 가격 경계와 ㎡당 가격, 결측·0 값, `m=0` 예외, 점수 동점의 지지율·판수·정의 순서, 네 지표의 5/10판 최소 표본을 확인한다. API 테스트는 쿠키·미완료·개인 응답 캐시 금지를 확인한다. PostgreSQL·PostGIS 통합 테스트는 59→60판, 저장 카드 재조회와 현재 DB 값 변경 후 동일 응답, OpenAPI 경로를 확인한다.
+단위 테스트는 여섯 유형의 복수 해당, 정확히 20% 가격 경계와 ㎡당 가격, 결측·0 값, `m=0` 예외, 점수 동점의 지지율·판수·정의 순서, 네 지표의 5/10판 최소 표본을 확인한다. API 테스트는 쿠키·미완료·개인 응답 캐시 금지를 확인한다. PostgreSQL·PostGIS 통합 테스트는 59→60판, 이전 완료일 복원, 마지막 선택·넘김에서의 저장과 교체, 오래된 결과로 교체되지 않는 조건, 방문자별 결과, OpenAPI 경로를 확인한다.

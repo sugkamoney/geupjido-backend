@@ -37,7 +37,8 @@ class WorldcupGameServiceTest {
 	private final WorldcupGameStartPersistenceService startPersistenceService =
 		new WorldcupGameStartPersistenceService(repository, dailyGameLimit);
 	private final WorldcupGameService service =
-		new WorldcupGameService(generator, repository, startPersistenceService, dailyGameLimit);
+		new WorldcupGameService(generator, repository, startPersistenceService, dailyGameLimit,
+			mock(WorldcupSixtyRoundResultService.class));
 
 	@Test
 	void 생성된_게임을_익명_식별자와_함께_저장한다() {
