@@ -1,5 +1,7 @@
 package com.geupjido.map.api;
 
+import com.geupjido.zone.domain.Zone;
+import com.geupjido.zone.repository.ZoneRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.hasItem;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -29,6 +32,7 @@ class MapApiIT {
 	@Autowired private MockMvc mockMvc;
 	@Autowired private JdbcTemplate jdbcTemplate;
 	@Autowired private ObjectMapper objectMapper;
+	@Autowired private ZoneRepository zoneRepository;
 
 	@Test
 	void 실제_권역과_단지_좌표를_지도_응답으로_조회한다() throws Exception {
@@ -116,6 +120,54 @@ class MapApiIT {
 			WHERE ST_Area(z.polygon::geography) <= 0
 			""", Long.class);
 		assertThat(nonPositiveAreaCount).isZero();
+	}
+
+	@Test
+	void 지도_상세에만_표시_경계를_사용하고_원본이_바뀌면_다시_원본을_표시한다() throws Exception {
+		String zoneId = jdbcTemplate.queryForObject(
+			"SELECT id FROM zone ORDER BY id LIMIT 1", String.class);
+		jdbcTemplate.update("""
+			UPDATE zone SET polygon = ST_Multi(ST_MakeEnvelope(127, 37, 127.06, 37.04, 4326))
+			WHERE id = ?
+			""", zoneId);
+		var original = objectMapper.readTree(mockMvc.perform(get("/api/v1/map/zones/{zoneId}", zoneId))
+			.andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+		assertThat(original.path("polygon").path("coordinates").size()).isEqualTo(1);
+
+		String display = "MULTIPOLYGON(((127 37,127.04 37,127.04 37.04,127 37.04,127 37),"
+			+ "(127.01 37.01,127.01 37.02,127.02 37.02,127.02 37.01,127.01 37.01)),"
+			+ "((127.05 37,127.06 37,127.06 37.01,127.05 37.01,127.05 37)))";
+		jdbcTemplate.update("UPDATE zone SET display_polygon = ST_GeomFromText(?, 4326) WHERE id = ?",
+			display, zoneId);
+		jdbcTemplate.update("UPDATE zone SET polygon = polygon WHERE id = ?", zoneId);
+		var clipped = objectMapper.readTree(mockMvc.perform(get("/api/v1/map/zones/{zoneId}", zoneId))
+			.andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+		var coordinates = clipped.path("polygon").path("coordinates");
+		assertThat(clipped.path("polygon").path("type").asText()).isEqualTo("MultiPolygon");
+		assertThat(coordinates.size()).isEqualTo(2);
+		assertThat(coordinates.get(0).size()).isEqualTo(2);
+		assertThat(clipped.path("zone")).isEqualTo(original.path("zone"));
+		assertThat(clipped.path("complexes")).isEqualTo(original.path("complexes"));
+
+		// 화면에 칠하지 않는 내부 링에 있는 점도 원본 권역에는 포함된다.
+		assertThat(zoneRepository.findCoveringZones(127.015, 37.015))
+			.extracting(Zone::getId).contains(zoneId);
+		mockMvc.perform(get("/api/v1/map/zones")
+				.param("west", "127.014").param("east", "127.016")
+				.param("south", "37.014").param("north", "37.016"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$[*].id", hasItem(zoneId)));
+
+		jdbcTemplate.update("UPDATE zone SET polygon = ST_Translate(polygon, 0.01, 0) WHERE id = ?",
+			zoneId);
+		var updated = objectMapper.readTree(mockMvc.perform(get("/api/v1/map/zones/{zoneId}", zoneId))
+			.andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+		Boolean usesUpdatedSource = jdbcTemplate.queryForObject("""
+			SELECT display_polygon IS NULL AND
+			       ST_Equals(ST_GeomFromGeoJSON(ST_AsGeoJSON(polygon, 6)), ST_GeomFromGeoJSON(?))
+			FROM zone WHERE id = ?
+			""", Boolean.class, updated.path("polygon").toString(), zoneId);
+		assertThat(usesUpdatedSource).isTrue();
 	}
 
 	@Test
