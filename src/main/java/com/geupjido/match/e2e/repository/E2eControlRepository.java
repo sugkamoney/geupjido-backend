@@ -39,7 +39,7 @@ public class E2eControlRepository {
 		requireIsolatedDatabase();
 		jdbc.execute("""
 			TRUNCATE TABLE worldcup_vote, worldcup_skip, worldcup_game,
-			    worldcup_zone_vote_status, weekly_report_zone_snapshot,
+			    worldcup_latest_sixty_round_result, worldcup_zone_vote_status, weekly_report_zone_snapshot,
 			    weekly_report_attempt_failure, weekly_report RESTART IDENTITY
 			""");
 		jdbc.update("""
@@ -85,6 +85,8 @@ public class E2eControlRepository {
 		namedJdbc.update("DELETE FROM worldcup_vote WHERE game_id IN (" + games + ")", parameters);
 		namedJdbc.update("DELETE FROM worldcup_skip WHERE game_id IN (" + games + ")", parameters);
 		namedJdbc.update("DELETE FROM worldcup_game WHERE anonymous_id IN (:visitorIds)", parameters);
+		namedJdbc.update("DELETE FROM worldcup_latest_sixty_round_result WHERE anonymous_id IN (:visitorIds)",
+			parameters);
 	}
 
 	public long countPairVotes(String firstComplexId, String secondComplexId) {

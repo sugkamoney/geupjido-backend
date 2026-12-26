@@ -13,6 +13,7 @@ import com.geupjido.match.model.RecordedVote;
 import com.geupjido.match.model.WorldcupGameState;
 import com.geupjido.match.model.WorldcupGameMode;
 import com.geupjido.match.repository.WorldcupGameRepository;
+import com.geupjido.match.service.WorldcupDailyGameLimit.Day;
 
 @Service
 public class WorldcupGameService {
@@ -21,17 +22,20 @@ public class WorldcupGameService {
 	private final WorldcupGameRepository gameRepository;
 	private final WorldcupGameStartPersistenceService startPersistenceService;
 	private final WorldcupDailyGameLimit dailyGameLimit;
+	private final WorldcupSixtyRoundResultService sixtyRoundResultService;
 
 	public WorldcupGameService(
 		MatchGenerationService matchGenerationService,
 		WorldcupGameRepository gameRepository,
 		WorldcupGameStartPersistenceService startPersistenceService,
-		WorldcupDailyGameLimit dailyGameLimit
+		WorldcupDailyGameLimit dailyGameLimit,
+		WorldcupSixtyRoundResultService sixtyRoundResultService
 	) {
 		this.matchGenerationService = matchGenerationService;
 		this.gameRepository = gameRepository;
 		this.startPersistenceService = startPersistenceService;
 		this.dailyGameLimit = dailyGameLimit;
+		this.sixtyRoundResultService = sixtyRoundResultService;
 	}
 
 	public WorldcupGameStartResult startFromBanner(UUID anonymousId) {
@@ -84,7 +88,8 @@ public class WorldcupGameService {
 			throw new WorldcupVoteRejectedException("INVALID_VOTE", "판 번호와 선택한 단지를 확인해 주세요.");
 		}
 		gameRepository.lockAnonymousId(anonymousId);
-		WorldcupGameState state = latest(anonymousId, mode, zoneId, true)
+		Day day = gameDay(mode);
+		WorldcupGameState state = latest(anonymousId, mode, zoneId, day, true)
 			.orElseThrow(WorldcupGameNotFoundException::new);
 		Matchup matchup = state.game().matchups().get(roundNumber - 1);
 		String leftId = matchup.left().complexId();
@@ -114,11 +119,7 @@ public class WorldcupGameService {
 			throw new WorldcupVoteRejectedException("VOTE_OUT_OF_ORDER", "다음 판부터 순서대로 선택해 주세요.");
 		}
 		gameRepository.saveVote(state.id(), roundNumber, leftId, rightId, selectedComplexId);
-		if (roundNumber == 10) {
-			gameRepository.complete(state.id());
-		}
-		return latest(anonymousId, mode, zoneId, false)
-			.orElseThrow(WorldcupGameNotFoundException::new);
+		return afterDecision(anonymousId, mode, zoneId, day, state.id(), roundNumber);
 	}
 
 	@Transactional
@@ -137,7 +138,8 @@ public class WorldcupGameService {
 			throw new WorldcupVoteRejectedException("INVALID_ROUND", "판 번호를 확인해 주세요.");
 		}
 		gameRepository.lockAnonymousId(anonymousId);
-		WorldcupGameState state = latest(anonymousId, mode, zoneId, true)
+		Day day = gameDay(mode);
+		WorldcupGameState state = latest(anonymousId, mode, zoneId, day, true)
 			.orElseThrow(WorldcupGameNotFoundException::new);
 		for (RecordedSkip skip : state.skips()) {
 			if (skip.roundNumber() == roundNumber) {
@@ -157,17 +159,33 @@ public class WorldcupGameService {
 			throw new WorldcupVoteRejectedException("VOTE_OUT_OF_ORDER", "다음 판부터 순서대로 진행해 주세요.");
 		}
 		gameRepository.saveSkip(state.id(), roundNumber);
+		return afterDecision(anonymousId, mode, zoneId, day, state.id(), roundNumber);
+	}
+
+	private WorldcupGameState afterDecision(UUID anonymousId, WorldcupGameMode mode,
+		String zoneId, Day day, long gameId, int roundNumber) {
 		if (roundNumber == 10) {
-			gameRepository.complete(state.id());
+			gameRepository.complete(gameId);
 		}
-		return latest(anonymousId, mode, zoneId, false)
+		WorldcupGameState updated = latest(anonymousId, mode, zoneId, day, false)
 			.orElseThrow(WorldcupGameNotFoundException::new);
+		if (roundNumber == 10 && mode == WorldcupGameMode.GENERAL) {
+			sixtyRoundResultService.saveIfDailyResultComplete(anonymousId, day, updated.completedAt());
+		}
+		return updated;
 	}
 
 	private Optional<WorldcupGameState> latest(UUID anonymousId,
 		WorldcupGameMode mode, String zoneId, boolean forUpdate) {
-		WorldcupDailyGameLimit.Day day = mode == WorldcupGameMode.GENERAL
-			? dailyGameLimit.currentDay() : null;
+		return latest(anonymousId, mode, zoneId, gameDay(mode), forUpdate);
+	}
+
+	private Day gameDay(WorldcupGameMode mode) {
+		return mode == WorldcupGameMode.GENERAL ? dailyGameLimit.currentDay() : null;
+	}
+
+	private Optional<WorldcupGameState> latest(UUID anonymousId, WorldcupGameMode mode,
+		String zoneId, Day day, boolean forUpdate) {
 		return gameRepository.findLatest(anonymousId, mode, zoneId,
 			day == null ? null : day.fromInclusive(),
 			day == null ? null : day.toExclusive(), forUpdate);

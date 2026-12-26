@@ -1,6 +1,7 @@
 package com.geupjido.match.repository;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -34,10 +35,15 @@ public interface WorldcupGameRepository {
 
 	long countCompletedRounds(UUID anonymousId, Instant fromInclusive, Instant toExclusive);
 
+	Optional<CompletedDay> findLatestCompletedDay(UUID anonymousId, int resultRounds);
+
 	void saveVote(long gameId, int roundNumber, String leftComplexId,
 		String rightComplexId, String selectedComplexId);
 
 	void saveSkip(long gameId, int roundNumber);
 
 	void complete(long gameId);
+
+	record CompletedDay(LocalDate date, Instant completedAt) {
+	}
 }

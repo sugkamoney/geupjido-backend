@@ -48,4 +48,18 @@ public class WorldcupSixtyRoundResultController {
 		return ResponseEntity.ok().cacheControl(CacheControl.noStore())
 			.body(WorldcupSixtyRoundResultResponse.from(service.getToday(anonymousId)));
 	}
+
+	@GetMapping("/latest")
+	@Operation(summary = "마지막으로 완료한 월드컵 60판 결과 조회",
+		description = "다음 60판을 완료할 때까지 직전 완료 결과를 반환합니다. date는 그 결과의 한국 날짜입니다.")
+	@ApiResponse(responseCode = "200", description = "마지막 완료 결과. 대표 유형이 없으면 representativeType은 null")
+	@ApiResponse(responseCode = "404", description = "익명 방문 기록 또는 완료한 60판 결과 없음",
+		content = @Content(schema = @Schema(implementation = ApiErrorResponse.class)))
+	public ResponseEntity<WorldcupSixtyRoundResultResponse> getLatest(
+		@CookieValue(name = AnonymousVisitorCookie.NAME, required = false) String cookieValue) {
+		UUID anonymousId = visitorCookie.identify(cookieValue)
+			.orElseThrow(WorldcupSixtyRoundResultNotFoundException::new);
+		return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+			.body(WorldcupSixtyRoundResultResponse.from(service.getLatest(anonymousId)));
+	}
 }

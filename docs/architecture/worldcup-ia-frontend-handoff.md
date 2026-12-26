@@ -38,6 +38,7 @@ flowchart TD
 | 10·20·40·50판 종료 | 위 판 확정 응답의 `completed=true`와 `GET /progress` | 10판 결과 API는 없다. 이번 10판에서 고른 곳은 현재 게임의 `selections`와 `matchups`로 표시한다. |
 | 30판 결과·다시 보기 | `GET /api/v1/worldcup/results/30` | 오늘 1~30판의 **초기 급지 순서와의 일치**다. `selectedRounds`, `skippedRounds`, `comparableRounds`, `alignedRounds`, `differentRounds`, `state`, `tendency`, `alignedPercent`, `headline`을 사용한다. 30판 완료 뒤 같은 날 재조회할 수 있다. |
 | 60판 성향·이미지 | `GET /api/v1/worldcup/results/60` | 오늘 1~60판의 `representativeType`, `representativeLabel`, `strength`, 여섯 `types[]`, 네 `metrics[]`를 사용한다. `shareImageAvailable=false`면 성향 이미지 저장을 숨긴다. 링크 복사는 공유자 비교가 없는 일반 월드컵 시작 URL이다. |
+| 내 기록의 마지막 60판 결과 | `GET /api/v1/worldcup/results/60/latest` | 60판 결과와 같은 응답에서 `date`로 완료 날짜를 표시한다. 새날 60판을 완료할 때 결과가 교체된다. HTTP 404 `RESULT_NOT_FOUND`는 완료 이력이 없는 상태로 처리한다. |
 | 내 선택 지도 | `GET /api/v1/worldcup/selections/map`: `zones[]`의 `zoneId`, `comparisonCount`, `selectionCount`, `selectionRatePercent`, `band`, `hasSelection` | **1판부터** 열 수 있다. 권역 간 실제 선택이 아직 없으면 모든 권역이 0회다. 지난 날짜를 포함한 누적 권역 간 선택이며, 경계·이름은 기존 지도 API의 같은 `zoneId`로 연결한다. |
 | 지도 권역 선택·개인 기록 | `GET /api/v1/worldcup/selections/history?page=1&zoneId={zoneId}` | 선택 권역이 참여한 **다른 권역과의 대진**을 최신순 3건씩 표시한다. `items[].selectedComplexId`, 양쪽 카드, `selectedAt`, `consensus`를 쓴다. 전체 목록은 `zoneId`를 생략한다. |
 | 권역 상세 ‘단지 비교’ | `POST /api/v1/worldcup/zones/{zoneId}/games`, 같은 경로의 `/current`와 판 확정 | `ZONE_COMPLEX`는 별도 진행 흐름이다. 일반 월드컵 하루 60판·30/60판 결과·내 선택 지도·개인 기록에 넣지 않는다. |
