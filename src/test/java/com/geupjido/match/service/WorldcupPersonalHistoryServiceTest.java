@@ -35,7 +35,7 @@ class WorldcupPersonalHistoryServiceTest {
 		WorldcupPersonalHistory result = service.get(null, null, 1);
 
 		assertThat(result.page()).isEqualTo(1);
-		assertThat(result.pageSize()).isEqualTo(3);
+		assertThat(result.pageSize()).isEqualTo(4);
 		assertThat(result.totalCount()).isZero();
 		assertThat(result.totalPages()).isZero();
 		assertThat(result.items()).isEmpty();
@@ -43,10 +43,11 @@ class WorldcupPersonalHistoryServiceTest {
 	}
 
 	@Test
-	void 한_페이지_세_건과_빈_페이지의_전체_수를_구분한다() {
+	void 한_페이지_네_건과_마지막_페이지_세_건을_중복_없이_나눈다() {
 		UUID anonymousId = UUID.randomUUID();
 		List<WorldcupPersonalChoice> choices = List.of(
-			choice("A"), choice("B"), choice("A"), choice("B"));
+			choice("A"), choice("B"), choice("A"), choice("B"),
+			choice("A"), choice("B"), choice("A"));
 		WorldcupPairKey pair = WorldcupPairKey.of("A", "B");
 		when(repository.findRecentChoices(anonymousId, null)).thenReturn(choices);
 		when(repository.findPairTallies(List.of(pair)))
@@ -56,14 +57,18 @@ class WorldcupPersonalHistoryServiceTest {
 		WorldcupPersonalHistory second = service.get(anonymousId, null, 2);
 		WorldcupPersonalHistory empty = service.get(anonymousId, null, 3);
 
-		assertThat(first.items()).hasSize(3);
-		assertThat(first.totalCount()).isEqualTo(4);
+		assertThat(first.pageSize()).isEqualTo(4);
+		assertThat(first.items()).extracting(WorldcupPersonalHistory.Entry::selectedComplexId)
+			.containsExactly("A", "B", "A", "B");
+		assertThat(first.totalCount()).isEqualTo(7);
 		assertThat(first.totalPages()).isEqualTo(2);
 		assertThat(first.items().get(0).consensus().selectedPercent()).isEqualTo(70);
 		assertThat(first.items().get(1).consensus().selectedPercent()).isEqualTo(30);
-		assertThat(second.items()).hasSize(1);
+		assertThat(second.items()).extracting(WorldcupPersonalHistory.Entry::selectedComplexId)
+			.containsExactly("A", "B", "A");
 		assertThat(empty.items()).isEmpty();
-		assertThat(empty.totalCount()).isEqualTo(4);
+		assertThat(empty.totalCount()).isEqualTo(7);
+		assertThat(empty.totalPages()).isEqualTo(2);
 		verify(repository, times(2)).findPairTallies(List.of(pair));
 	}
 
@@ -111,7 +116,7 @@ class WorldcupPersonalHistoryServiceTest {
 	private static WorldcupPersonalChoice choice(String selected) {
 		return new WorldcupPersonalChoice(Instant.parse("2026-12-12T00:00:00Z"),
 			MatchType.CROSS_ZONE,
-			new Candidate("A", "A단지", "zone-a", "A권역"),
-			new Candidate("B", "B단지", "zone-b", "B권역"), selected);
+			new Candidate("A", "A단지", "zone-a", "A권역", "A구"),
+			new Candidate("B", "B단지", "zone-b", "B권역", "B구"), selected);
 	}
 }

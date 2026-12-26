@@ -60,7 +60,7 @@ class WorldcupPersonalHistoryApiIT {
 			.andReturn().getResponse();
 		JsonNode body = objectMapper.readTree(response.getContentAsString());
 		assertThat(body.path("page").asInt()).isEqualTo(1);
-		assertThat(body.path("pageSize").asInt()).isEqualTo(3);
+		assertThat(body.path("pageSize").asInt()).isEqualTo(4);
 		assertThat(body.path("totalCount").asInt()).isZero();
 		assertThat(body.path("totalPages").asInt()).isZero();
 		assertThat(body.path("items")).isEmpty();
@@ -73,7 +73,15 @@ class WorldcupPersonalHistoryApiIT {
 			.andExpect(status().isBadRequest());
 		JsonNode docs = objectMapper.readTree(mockMvc.perform(get("/v3/api-docs"))
 			.andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
-		assertThat(docs.path("paths").has(PATH)).isTrue();
+		JsonNode historyFields = openApiEntryFields(docs, PATH);
+		assertThat(historyFields.has("consensus")).isTrue();
+		for (String side : List.of("left", "right")) {
+			JsonNode card = resolveSchema(docs, historyFields.path(side));
+			assertThat(card.at("/properties/cityName/type").asText()).isEqualTo("string");
+		}
+		JsonNode timelineFields = openApiEntryFields(docs, "/api/v1/worldcup/timeline");
+		assertThat(timelineFields.has("displayName")).isTrue();
+		assertThat(timelineFields.has("mine")).isTrue();
 	}
 
 	@Test
@@ -127,6 +135,31 @@ class WorldcupPersonalHistoryApiIT {
 	}
 
 	@Test
+	void 시구_이름은_저장된_카드를_우선하고_예전_카드는_투표_권역에서_채운다() throws Exception {
+		List<String> zones = zoneIds();
+		String suffix = suffix();
+		Matchup pair = matchup(MatchType.CROSS_ZONE,
+			card("l-" + suffix, "왼쪽", zones.get(0), "왼쪽 권역", "저장된 왼쪽 구"),
+			card("r-" + suffix, "오른쪽", zones.get(1), "오른쪽 권역", "저장된 오른쪽 구"));
+		UUID mine = UUID.randomUUID();
+		long gameId = gameRepository.save(mine, game(zones.get(0), List.of(pair)), FIRST_DAY).id();
+		jdbcTemplate.update("""
+			UPDATE worldcup_game
+			SET matchups = matchups #- '{1,left,cityName}' #- '{1,right,cityName}'
+			WHERE id = ?
+			""", gameId);
+		insertVote(gameId, 1, pair, pair.left().complexId(), FIRST_DAY.plusSeconds(1));
+		insertVote(gameId, 2, pair, pair.right().complexId(), FIRST_DAY.plusSeconds(2));
+
+		JsonNode items = response(mine, zones.get(0), 1).path("items");
+		assertThat(items).hasSize(2);
+		assertThat(items.get(0).path("left").path("cityName").asText()).isEqualTo(cityName(zones.get(0)));
+		assertThat(items.get(0).path("right").path("cityName").asText()).isEqualTo(cityName(zones.get(1)));
+		assertThat(items.get(1).path("left").path("cityName").asText()).isEqualTo("저장된 왼쪽 구");
+		assertThat(items.get(1).path("right").path("cityName").asText()).isEqualTo("저장된 오른쪽 구");
+	}
+
+	@Test
 	void 공개_비율은_서로_다른_열_방문자부터_보이고_같은_날_중복은_제외한다()
 		throws Exception {
 		List<String> zones = zoneIds();
@@ -176,7 +209,7 @@ class WorldcupPersonalHistoryApiIT {
 	}
 
 	@Test
-	void 권역_필터를_먼저_적용하고_각_범위에서_최근_백_건을_세_건씩_나눈다()
+	void 권역_필터를_먼저_적용하고_각_범위에서_최근_백_건을_네_건씩_나눈다()
 		throws Exception {
 		List<String> zones = zoneIds();
 		String suffix = suffix();
@@ -204,14 +237,34 @@ class WorldcupPersonalHistoryApiIT {
 
 		JsonNode first = response(mine, null, 1);
 		assertThat(first.path("totalCount").asInt()).isEqualTo(100);
-		assertThat(first.path("totalPages").asInt()).isEqualTo(34);
-		assertThat(first.path("items")).hasSize(3);
-		assertThat(response(mine, null, 34).path("items")).hasSize(1);
-		assertThat(response(mine, null, 35).path("items")).isEmpty();
+		assertThat(first.path("totalPages").asInt()).isEqualTo(25);
+		assertThat(first.path("items")).hasSize(4);
+		assertThat(first.path("items").get(3).path("selectedAt").asText())
+			.isEqualTo(FIRST_DAY.plusSeconds(98).toString());
+		assertThat(response(mine, null, 2).path("items").get(0).path("selectedAt").asText())
+			.isEqualTo(FIRST_DAY.plusSeconds(97).toString());
+		JsonNode last = response(mine, null, 25).path("items");
+		assertThat(last).hasSize(4);
+		assertThat(last.get(3).path("selectedAt").asText()).isEqualTo(FIRST_DAY.plusSeconds(2).toString());
+		assertThat(response(mine, null, 26).path("items")).isEmpty();
 		JsonNode filtered = response(mine, zones.get(0), 1);
+		assertThat(filtered.path("pageSize").asInt()).isEqualTo(4);
 		assertThat(filtered.path("totalCount").asInt()).isEqualTo(1);
 		assertThat(filtered.path("items").get(0).path("left").path("name").asText())
 			.isEqualTo("오래된 선택");
+	}
+
+	private static JsonNode openApiEntryFields(JsonNode docs, String path) {
+		JsonNode response = docs.path("paths").path(path)
+			.at("/get/responses/200/content/application~1json/schema");
+		JsonNode entry = resolveSchema(docs, response).at("/properties/items/items");
+		return resolveSchema(docs, entry).path("properties");
+	}
+
+	private static JsonNode resolveSchema(JsonNode docs, JsonNode schema) {
+		String reference = schema.path("$ref").asText();
+		assertThat(reference).startsWith("#/components/schemas/");
+		return docs.at(reference.substring(1));
 	}
 
 	private List<String> zoneIds() {
@@ -224,8 +277,21 @@ class WorldcupPersonalHistoryApiIT {
 	}
 
 	private static MatchCard card(String id, String name, String zoneId, String zoneName) {
-		return new MatchCard(id, name, "서울", zoneName, new BigDecimal("2.0"),
+		return card(id, name, zoneId, zoneName, "서울");
+	}
+
+	private static MatchCard card(String id, String name, String zoneId, String zoneName, String cityName) {
+		return new MatchCard(id, name, cityName, zoneName, new BigDecimal("2.0"),
 			100, 2000, null, zoneId, "seoul", new BigDecimal("2.0"));
+	}
+
+	private String cityName(String zoneId) {
+		return jdbcTemplate.queryForObject("""
+			SELECT city.name
+			FROM zone
+			JOIN city ON city.id = zone.city_id
+			WHERE zone.id = ?
+			""", String.class, zoneId);
 	}
 
 	private static Matchup matchup(MatchType type, MatchCard left, MatchCard right) {
