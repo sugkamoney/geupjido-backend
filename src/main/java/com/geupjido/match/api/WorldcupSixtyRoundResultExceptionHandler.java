@@ -1,5 +1,6 @@
 package com.geupjido.match.api;
 
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -14,7 +15,7 @@ public class WorldcupSixtyRoundResultExceptionHandler {
 	@ExceptionHandler(WorldcupSixtyRoundResultNotFoundException.class)
 	public ResponseEntity<ApiErrorResponse> handleNotFound(
 		WorldcupSixtyRoundResultNotFoundException exception) {
-		return ResponseEntity.status(HttpStatus.NOT_FOUND)
+		return ResponseEntity.status(HttpStatus.NOT_FOUND).cacheControl(CacheControl.noStore())
 			.body(new ApiErrorResponse("RESULT_NOT_FOUND", exception.getMessage()));
 	}
 

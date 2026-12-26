@@ -7,15 +7,15 @@ import java.util.List;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import com.geupjido.match.service.WorldcupSixtyRoundResult;
+import com.geupjido.match.service.WorldcupSixtyRoundResult.Dated;
 import com.geupjido.match.service.WorldcupSixtyRoundResult.MetricState;
 import com.geupjido.match.service.WorldcupSixtyRoundResult.MetricType;
 import com.geupjido.match.service.WorldcupSixtyRoundResult.PersonalityType;
 import com.geupjido.match.service.WorldcupSixtyRoundResult.Strength;
-import com.geupjido.match.service.WorldcupSixtyRoundResultService;
 
-@Schema(description = "오늘 일반 월드컵 1~60판의 여섯 성향과 네 지표")
+@Schema(description = "일반 월드컵의 완료된 하루 1~60판의 여섯 성향과 네 지표")
 public record WorldcupSixtyRoundResultResponse(
-	@Schema(description = "서버가 판단한 한국 날짜") LocalDate date,
+	@Schema(description = "결과에 해당하는 일반 월드컵의 한국 날짜") LocalDate date,
 	@Schema(description = "진행 판 수. 선택과 건너뛰기를 합쳐 60") int resultRounds,
 	@Schema(description = "실제 선택한 판 수") int selectedRounds,
 	@Schema(description = "건너뛴 판 수") int skippedRounds,
@@ -31,10 +31,9 @@ public record WorldcupSixtyRoundResultResponse(
 	@Schema(description = "정해진 순서의 여섯 유형별 근거와 점수") List<TypeScoreResponse> types,
 	@Schema(description = "입지·신축·대단지·가치 순서의 네 지표") List<MetricResponse> metrics
 ) {
-	public static WorldcupSixtyRoundResultResponse from(
-		WorldcupSixtyRoundResultService.TodayResult today) {
-		WorldcupSixtyRoundResult result = today.result();
-		return new WorldcupSixtyRoundResultResponse(today.date(), 60,
+	public static WorldcupSixtyRoundResultResponse from(Dated dated) {
+		WorldcupSixtyRoundResult result = dated.result();
+		return new WorldcupSixtyRoundResultResponse(dated.date(), 60,
 			result.selectedRounds(), result.skippedRounds(), result.representativeType(),
 			result.representativeType() == null ? null : result.representativeType().label(),
 			result.strength(), result.headline(), result.shareImageAvailable(),

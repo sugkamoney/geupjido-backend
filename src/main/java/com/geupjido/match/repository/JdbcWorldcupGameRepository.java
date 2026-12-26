@@ -5,6 +5,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -76,6 +77,22 @@ public class JdbcWorldcupGameRepository implements WorldcupGameRepository {
 		        JOIN worldcup_game AS game ON game.id = skip.game_id
 		        WHERE game.anonymous_id = :anonymousId AND game.mode = 'GENERAL'
 		          AND game.started_at >= :fromInclusive AND game.started_at < :toExclusive)
+		""";
+
+	private static final String FIND_LATEST_COMPLETED_DAY_SQL = """
+		SELECT CAST(game.started_at AT TIME ZONE 'Asia/Seoul' AS date) AS result_date,
+		       MAX(decision.decided_at) AS completed_at
+		FROM worldcup_game AS game
+		CROSS JOIN LATERAL (
+		    SELECT vote.selected_at AS decided_at FROM worldcup_vote AS vote WHERE vote.game_id = game.id
+		    UNION ALL
+		    SELECT skip.skipped_at FROM worldcup_skip AS skip WHERE skip.game_id = game.id
+		) AS decision
+		WHERE game.anonymous_id = :anonymousId AND game.mode = 'GENERAL'
+		GROUP BY result_date
+		HAVING COUNT(*) = :resultRounds
+		ORDER BY result_date DESC
+		LIMIT 1
 		""";
 
 	private static final String FIND_SKIPS_SQL = """
@@ -231,6 +248,18 @@ public class JdbcWorldcupGameRepository implements WorldcupGameRepository {
 			Long.class
 		);
 		return count == null ? 0 : count;
+	}
+
+	@Override
+	public Optional<CompletedDay> findLatestCompletedDay(UUID anonymousId, int resultRounds) {
+		return jdbcTemplate.query(FIND_LATEST_COMPLETED_DAY_SQL,
+			new MapSqlParameterSource()
+				.addValue("anonymousId", anonymousId)
+				.addValue("resultRounds", resultRounds),
+			(rs, rowNum) -> new CompletedDay(
+				rs.getObject("result_date", LocalDate.class),
+				rs.getObject("completed_at", OffsetDateTime.class).toInstant()))
+			.stream().findFirst();
 	}
 
 	@Override

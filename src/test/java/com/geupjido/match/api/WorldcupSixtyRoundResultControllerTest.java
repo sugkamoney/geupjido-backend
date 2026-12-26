@@ -79,7 +79,7 @@ class WorldcupSixtyRoundResultControllerTest {
 			List.of(new Metric(MetricType.NEW_BUILD, 1, 1, 5,
 				MetricState.INSUFFICIENT, null)));
 		when(service.getToday(anonymousId)).thenReturn(
-			new WorldcupSixtyRoundResultService.TodayResult(LocalDate.of(2026, 12, 12), result));
+			new WorldcupSixtyRoundResult.Dated(LocalDate.of(2026, 12, 12), result));
 
 		var response = mockMvc.perform(get(PATH).cookie(cookie(anonymousId)))
 			.andExpect(status().isOk())
@@ -104,7 +104,7 @@ class WorldcupSixtyRoundResultControllerTest {
 			0, 60, null, null, "오늘은 유형을 계산할 만한 선택이 없어요",
 			false, List.of(), List.of());
 		when(service.getToday(anonymousId)).thenReturn(
-			new WorldcupSixtyRoundResultService.TodayResult(LocalDate.of(2026, 12, 12), result));
+			new WorldcupSixtyRoundResult.Dated(LocalDate.of(2026, 12, 12), result));
 		mockMvc.perform(get(PATH).cookie(cookie(anonymousId)))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.representativeType").value(org.hamcrest.Matchers.nullValue()))

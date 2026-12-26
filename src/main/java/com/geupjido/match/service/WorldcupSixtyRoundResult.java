@@ -1,9 +1,10 @@
 package com.geupjido.match.service;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 
-/** 오늘 일반 월드컵 1~60판에서 계산한 성향과 네 지표. */
+/** 일반 월드컵 하루 1~60판에서 계산한 성향과 네 지표. */
 public record WorldcupSixtyRoundResult(
 	int selectedRounds,
 	int skippedRounds,
@@ -14,6 +15,9 @@ public record WorldcupSixtyRoundResult(
 	List<TypeScore> types,
 	List<Metric> metrics
 ) {
+	public record Dated(LocalDate date, WorldcupSixtyRoundResult result) {
+	}
+
 	/** 동점일 때 이 선언 순서를 마지막 기준으로 사용한다. */
 	public enum PersonalityType {
 		LOCATION("입지 근본파"),

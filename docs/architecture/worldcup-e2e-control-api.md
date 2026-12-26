@@ -24,9 +24,9 @@
 
 | 메서드와 경로 | 요청 | 응답과 효과 |
 |---|---|---|
-| `POST /__e2e/reset` | 본문 없음 | `now`, `fixtureZoneCount`, `fixtureComplexCount`. 게임·선택·건너뛰기·권역 표 집계·주간 리포트·급지 발행을 초기화하고 #246 시드를 유지한다. |
+| `POST /__e2e/reset` | 본문 없음 | `now`, `fixtureZoneCount`, `fixtureComplexCount`. 게임·선택·건너뛰기·마지막 60판 결과·권역 표 집계·주간 리포트·급지 발행을 초기화하고 #246 시드를 유지한다. |
 | `PUT /__e2e/clock` | `{"now":"2026-12-15T14:59:59Z"}` | `now`, `koreaDate`. `now`는 오프셋을 포함한 ISO-8601 시각이다. 응답 시각은 UTC로 직렬화된다. |
-| `PUT /__e2e/visitors/current/progress` | `{"completedRounds":29}` | `visitorId`, `koreaDate`, `completedRounds`, `startedGames`. 현재 방문자의 기존 게임을 지우고 실제 게임 서비스로 오늘의 일반 월드컵을 0~60판까지 생성·선택한다. 미완료 게임은 다음 판에서 멈춘다. |
+| `PUT /__e2e/visitors/current/progress` | `{"completedRounds":29}` | `visitorId`, `koreaDate`, `completedRounds`, `startedGames`. 현재 방문자의 기존 게임과 마지막 60판 결과를 지우고 실제 게임 서비스로 오늘의 일반 월드컵을 0~60판까지 생성·선택한다. 미완료 게임은 다음 판에서 멈춘다. |
 | `PUT /__e2e/pairs/current/visitors` | `{"otherVisitorCount":9,"leftChoiceCount":9}` | `roundNumber`, `leftComplexId`, `rightComplexId`, `otherVisitorCount`, `leftChoiceCount`. 현재 게임의 다음 판에 다른 방문자들의 표를 기록한다. 최대 100명이며 왼쪽 수는 전체 수 이하여야 한다. |
 | `PUT /__e2e/publication` | 아래 예시 | `zoneId`, `state`, `tier`, `validVotes`, `participantCount`, `crossZoneVotes`, `lastCompletedAt`, `nextScheduledAt`. #246 권역 한 곳의 집계/급지 상태를 설정한다. |
 
