@@ -31,11 +31,17 @@ public class JdbcWorldcupPersonalHistoryRepository implements WorldcupPersonalHi
 		       COALESCE(saved.matchup -> 'left' ->> 'zoneName', left_zone.name)
 		           AS left_zone_name,
 		       COALESCE(saved.matchup -> 'right' ->> 'zoneName', right_zone.name)
-		           AS right_zone_name
+		           AS right_zone_name,
+		       COALESCE(NULLIF(saved.matchup -> 'left' ->> 'cityName', ''), left_city.name)
+		           AS left_city_name,
+		       COALESCE(NULLIF(saved.matchup -> 'right' ->> 'cityName', ''), right_city.name)
+		           AS right_city_name
 		FROM worldcup_game AS game
 		JOIN worldcup_vote AS vote ON vote.game_id = game.id
 		JOIN zone AS left_zone ON left_zone.id = vote.left_zone_id
 		JOIN zone AS right_zone ON right_zone.id = vote.right_zone_id
+		JOIN city AS left_city ON left_city.id = left_zone.city_id
+		JOIN city AS right_city ON right_city.id = right_zone.city_id
 		CROSS JOIN LATERAL (SELECT game.matchups -> (vote.round_number - 1) AS matchup) AS saved
 		WHERE game.anonymous_id = :anonymousId AND game.mode = 'GENERAL'
 		  AND (:zoneId IS NULL OR (
@@ -88,10 +94,12 @@ public class JdbcWorldcupPersonalHistoryRepository implements WorldcupPersonalHi
 				MatchType.valueOf(rs.getString("match_type")),
 				new Candidate(rs.getString("left_complex_id"),
 					rs.getString("left_complex_name"),
-					rs.getString("left_zone_id"), rs.getString("left_zone_name")),
+					rs.getString("left_zone_id"), rs.getString("left_zone_name"),
+					rs.getString("left_city_name")),
 				new Candidate(rs.getString("right_complex_id"),
 					rs.getString("right_complex_name"),
-					rs.getString("right_zone_id"), rs.getString("right_zone_name")),
+					rs.getString("right_zone_id"), rs.getString("right_zone_name"),
+					rs.getString("right_city_name")),
 				rs.getString("selected_complex_id")));
 	}
 

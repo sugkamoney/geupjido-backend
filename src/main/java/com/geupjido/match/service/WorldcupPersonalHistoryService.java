@@ -21,7 +21,7 @@ import com.geupjido.match.service.WorldcupPersonalHistory.RatioState;
 @Service
 public class WorldcupPersonalHistoryService {
 
-	private static final int PAGE_SIZE = 3;
+	private static final int PAGE_SIZE = 4;
 	private static final int MIN_VISIBLE_VISITORS = 10;
 
 	private final WorldcupPersonalHistoryRepository repository;

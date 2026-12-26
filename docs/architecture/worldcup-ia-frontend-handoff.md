@@ -41,7 +41,7 @@ flowchart TD
 | 내 기록 요약 | `GET /api/v1/worldcup/me` | 익명 이름·번호, 누적 비교 판 수, 오늘 완료·남은 판 수, 다음 반영 시각, 마지막 60판 완료 날짜를 받는다. 결과 날짜로 버튼 상태를 표시하고 열 때 상세를 조회한다. [내 기록 API 계약](worldcup-my-record-api.md) |
 | 내 기록의 마지막 60판 결과 | `GET /api/v1/worldcup/results/60/latest` | 60판 결과와 같은 응답에서 `date`로 완료 날짜를 표시한다. 새날 60판을 완료할 때 결과가 교체된다. HTTP 404 `RESULT_NOT_FOUND`는 완료 이력이 없는 상태로 처리한다. |
 | 내 선택 지도 | `GET /api/v1/worldcup/selections/map`: `zones[]`의 `zoneId`, `comparisonCount`, `selectionCount`, `selectionRatePercent`, `band`, `hasSelection` | **1판부터** 열 수 있다. 권역 간 실제 선택이 아직 없으면 모든 권역이 0회다. 지난 날짜를 포함한 누적 권역 간 선택이며, 경계·이름은 기존 지도 API의 같은 `zoneId`로 연결한다. |
-| 지도 권역 선택·개인 기록 | `GET /api/v1/worldcup/selections/history?page=1&zoneId={zoneId}` | 선택 권역이 참여한 **다른 권역과의 대진**을 최신순 3건씩 표시한다. `items[].selectedComplexId`, 양쪽 카드, `selectedAt`, `consensus`를 쓴다. 전체 목록은 `zoneId`를 생략한다. |
+| 지도 권역 선택·개인 기록 | `GET /api/v1/worldcup/selections/history?page=1&zoneId={zoneId}` | 선택 권역이 참여한 **다른 권역과의 대진**을 최신순 4건씩 표시한다. `selectedComplexId`로 선택한 카드, `selectedAt`으로 날짜, 양쪽 카드의 `zoneName`·`cityName`으로 권역과 시·구를 표시한다. 전체 목록은 `zoneId`를 생략한다. |
 | 권역 상세 ‘단지 비교’ | `POST /api/v1/worldcup/zones/{zoneId}/games`, 같은 경로의 `/current`와 판 확정 | `ZONE_COMPLEX`는 별도 진행 흐름이다. 일반 월드컵 하루 60판·30/60판 결과·내 선택 지도·개인 기록에 넣지 않는다. |
 | 공개 월드컵 타임라인 | `GET /api/v1/worldcup/timeline?zoneId=...` | 최근 **전체 방문자** 선택 최대 20건이다. 개인 기록 API 대신 사용하지 않는다. |
 
@@ -165,20 +165,20 @@ Content-Type: application/json
 }
 ```
 
-지도에서 `zone-a`를 누르면 `GET /api/v1/worldcup/selections/history?page=1&zoneId=zone-a`를 부른다. `page`는 **1부터**, `pageSize`는 3이다. 아래 `consensus`의 82%·11표는 조회 당시 전체 단지 쌍에서 방문자 10명 이상이 만든 유효표를 가정한 값이다.
+지도에서 `zone-a`를 누르면 `GET /api/v1/worldcup/selections/history?page=1&zoneId=zone-a`를 부른다. `page`는 **1부터**, `pageSize`는 4다. 아래 `consensus`의 82%·11표는 조회 당시 전체 단지 쌍에서 방문자 10명 이상이 만든 유효표를 가정한 값이다.
 
 ```json
 {
   "page": 1,
-  "pageSize": 3,
+  "pageSize": 4,
   "totalCount": 1,
   "totalPages": 1,
   "items": [
     {
       "selectedAt": "2026-12-11T03:00:00Z",
       "matchType": "CROSS_ZONE",
-      "left": {"complexId":"complex-a","name":"왼쪽 단지","zoneId":"zone-a","zoneName":"왼쪽 권역"},
-      "right": {"complexId":"complex-b","name":"오른쪽 단지","zoneId":"zone-b","zoneName":"오른쪽 권역"},
+      "left": {"complexId":"complex-a","name":"왼쪽 단지","zoneId":"zone-a","zoneName":"왼쪽 권역","cityName":"강남구"},
+      "right": {"complexId":"complex-b","name":"오른쪽 단지","zoneId":"zone-b","zoneName":"오른쪽 권역","cityName":"분당구"},
       "selectedComplexId": "complex-a",
       "consensus": {"state":"VISIBLE","selectedPercent":82,"validVoteCount":11}
     }
@@ -186,7 +186,7 @@ Content-Type: application/json
 }
 ```
 
-10명 전에는 `consensus={"state":"COLLECTING","selectedPercent":null,"validVoteCount":null}`이다. `selectedAt`과 카드 이름은 과거 선택의 저장값이고 `consensus`만 조회 시점에 변할 수 있다. 전체 목록에는 같은 권역 대진도 들어가지만 `zoneId` 필터에는 권역 간 대진만 들어간다. 필터를 먼저 적용한 뒤 최신 100건으로 자르므로 `totalCount`는 최대 100이다. 이 목록의 100건 제한을 지도 누적 `comparisonCount`에 적용하지 않는다.
+10명 전에는 `consensus={"state":"COLLECTING","selectedPercent":null,"validVoteCount":null}`이다. 비교 기록 화면은 `selectedAt`으로 선택 날짜를 표시하고, 카드의 `zoneName`과 `cityName`을 함께 사용한다. 예전 카드의 시·구 이름은 투표 때 저장한 권역을 통해 채운다. 전체 목록에는 같은 권역 대진도 포함되며, `zoneId` 필터에는 권역 간 대진만 들어간다. 필터를 먼저 적용한 뒤 최신 100건을 사용하므로 `totalCount`는 최대 100이다. 지도의 누적 비교 횟수는 `comparisonCount`에서 읽는다.
 
 ## 쿠키·오류·날짜 처리
 
@@ -215,4 +215,4 @@ Content-Type: application/json
 
 ## 검증 범위
 
-2026-12-12 개발 서버 OpenAPI에서 위 월드컵 경로와 응답 스키마 필드를 확인했다. `GET /api/v1/worldcup/selections/history` 무쿠키 호출은 HTTP 200과 `page=1`, `pageSize=3`, `totalCount=0`, `totalPages=0`, `items=[]`를 반환했다. 예시의 유효 선택·30/60판 결과는 **가상 시나리오**다. 개발 DB에 실제 게임·투표를 쓰지 않았다. [IA-09 백엔드 검증](../history/2026-12-12-worldcup-ia-backend-verification.md)은 로컬 PostGIS와 격리 DB의 HTTP 투표·발행을 확인했다. 프런트 실제 화면 연결의 브라우저 검증은 프런트 연동 뒤 별도로 남는다.
+2026-12-12 개발 서버 OpenAPI에서 당시 월드컵 경로와 응답 스키마 필드를 확인했다. 당시 비교 기록은 한 페이지에 3건을 반환했다. 페이지 크기와 시·구 이름의 최신 계약은 [개인 선택 기록 API](worldcup-personal-history-api.md)를 참고한다. 예시의 유효 선택·30/60판 결과는 **가상 시나리오**다. [IA-09 백엔드 검증](../history/2026-12-12-worldcup-ia-backend-verification.md)은 로컬 PostGIS와 격리 DB의 HTTP 투표·발행을 확인했다. 프런트 실제 화면 연결의 브라우저 검증은 프런트 연동 뒤 별도로 남는다.
