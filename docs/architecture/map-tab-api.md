@@ -58,7 +58,7 @@ python3 -B scripts/location/apply_han_river_display_boundary.py \
 
 출력의 `official_water_square_meters`는 원본 권역과 공식 수면이 겹친 면적이다. `polygon_count`와 `hole_count`는 결과의 면과 내부 링 수다. `pins_outside_after`는 원래 권역 안에 있었다가 표시 경계 밖이 되는 단지 핀 수다. 이 값과 대조 좌표를 검토한 뒤 `--apply`를 붙이면 저장한다. 여러 권역을 적용할 때는 공식 데이터가 해당 구간을 모두 포함하는지 확인하고 `--zone-id`를 권역마다 지정한다. 컨테이너 밖의 `psql`을 사용한다면 `--container`를 빼고 표준 PostgreSQL 접속 설정을 사용한다.
 
-적용 파일은 Git에서 제외한다. 새 환경에서 화면에 반영하려면 마이그레이션과 함께 해당 환경 DB에 검토한 파일을 적재한다. 경계와 대조 좌표는 [한강 수면 제외 검증 기록](../history/2026-12-26-han-river-display-boundary.md)에 있다.
+적용 파일은 Git에서 제외한다. 새 환경에서 화면에 반영하려면 마이그레이션과 함께 해당 환경 DB에 검토한 파일을 적재한다. 압구정·옥수는 [시범 적용 기록](../history/2026-12-26-han-river-display-boundary.md), 신규 38권역은 [공식 한강 수면 적용 확대 기록](../history/2026-12-28-han-river-display-expansion.md)을 참고한다.
 
 ## 급지와 단지 순위
 
