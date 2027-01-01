@@ -7,6 +7,8 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -53,7 +55,31 @@ public class ComplexRepresentativePriceService {
 	@Transactional
 	public ComplexRepresentativePriceResult recalculateAll() {
 		ratingPublicationRepository.lockPublication();
-		List<Complex> complexes = complexRepository.findAll(Sort.by("id"));
+		return recalculate(complexRepository.findAll(Sort.by("id")));
+	}
+
+	@Transactional
+	public ComplexRepresentativePriceResult recalculateZones(List<String> zoneIds) {
+		if (zoneIds.isEmpty()) {
+			throw new IllegalArgumentException("재계산할 권역을 지정해 주세요.");
+		}
+		ratingPublicationRepository.lockPublication();
+		List<Complex> complexes = complexRepository.findAllByZone_IdInOrderByIdAsc(zoneIds);
+		Set<String> foundZoneIds = complexes.stream()
+			.map(complex -> complex.getZone().getId())
+			.collect(Collectors.toSet());
+		List<String> missingZoneIds = zoneIds.stream()
+			.filter(zoneId -> !foundZoneIds.contains(zoneId))
+			.distinct()
+			.toList();
+		if (!missingZoneIds.isEmpty()) {
+			throw new IllegalArgumentException(
+				"재계산할 권역에 단지가 없습니다: " + missingZoneIds);
+		}
+		return recalculate(complexes);
+	}
+
+	private ComplexRepresentativePriceResult recalculate(List<Complex> complexes) {
 		Map<String, SelectedTrade> selectedByComplexId = new HashMap<>();
 
 		for (int from = 0; from < complexes.size(); from += QUERY_BATCH_SIZE) {
