@@ -272,6 +272,12 @@ class MapApiIT {
 			.path("type").toString()).contains("null");
 		assertThat(schemas.path("MapComplex").path("properties").path("price")
 			.path("type").toString()).contains("null");
+		assertThat(schemas.path("MapComplex").path("required").toString())
+			.contains("priceSource");
+		var priceSource = schemas.path("MapComplex").path("properties").path("priceSource");
+		assertThat(priceSource.path("oneOf").get(0).path("enum").toString())
+			.contains("APARTMENT_SALE", "PRESALE_OR_OCCUPANCY_RIGHT");
+		assertThat(priceSource.path("oneOf").get(1).path("type").toString()).contains("null");
 		assertThat(schemas.path("MapComplex").path("properties").path("location").isObject())
 			.isTrue();
 		var location = schemas.path("MapComplex").path("properties").path("location");
@@ -312,6 +318,28 @@ class MapApiIT {
 	}
 
 	@Test
+	void 지도_상세에서_일반_매매와_권리_거래_가격의_출처를_구분한다() throws Exception {
+		String complexId = jdbcTemplate.queryForObject("""
+			SELECT id FROM complex WHERE zone_id IS NOT NULL AND price_source = 'APARTMENT_SALE'
+			ORDER BY id LIMIT 1
+			""", String.class);
+		String zoneId = jdbcTemplate.queryForObject(
+			"SELECT zone_id FROM complex WHERE id = ?", String.class, complexId);
+		String sourcePath = "$.complexes[?(@.id == '%s')].priceSource".formatted(complexId);
+		mockMvc.perform(get("/api/v1/map/zones/{zoneId}", zoneId))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath(sourcePath, hasItem("APARTMENT_SALE")));
+
+		jdbcTemplate.update("""
+			UPDATE complex SET price_source = 'PRESALE_OR_OCCUPANCY_RIGHT', is_active = FALSE
+			WHERE id = ?
+			""", complexId);
+		mockMvc.perform(get("/api/v1/map/zones/{zoneId}", zoneId))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath(sourcePath, hasItem("PRESALE_OR_OCCUPANCY_RIGHT")));
+	}
+
+	@Test
 	void 거래가_없는_단지도_지도_상세에_가격없이_표시한다() throws Exception {
 		String complexId = jdbcTemplate.queryForObject(
 			"SELECT id FROM complex WHERE zone_id IS NOT NULL ORDER BY id LIMIT 1",
@@ -333,6 +361,7 @@ class MapApiIT {
 			.filter(item -> complexId.equals(item.path("id").asText()))
 			.findFirst().orElseThrow();
 		assertThat(complex.path("price").isNull()).isTrue();
+		assertThat(complex.path("priceSource").isNull()).isTrue();
 		assertThat(complex.path("representativeArea").isNull()).isTrue();
 		assertThat(complex.path("lastDealDate").isNull()).isTrue();
 	}

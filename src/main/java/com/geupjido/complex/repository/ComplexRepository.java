@@ -31,6 +31,7 @@ public interface ComplexRepository
 	List<Complex> findByLegalDongCode(String legalDongCode);
 
 	List<Complex> findByLegalDongCodeIn(Collection<String> legalDongCodes);
+	List<Complex> findAllByZone_IdInOrderByIdAsc(Collection<String> zoneIds);
 
 	@Query("""
 		SELECT c.id FROM Complex c

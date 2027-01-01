@@ -22,7 +22,9 @@ import com.geupjido.trade.repository.ApartmentPresaleTradeRepository.Candidate;
 import com.geupjido.zone.domain.Zone;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -41,6 +43,41 @@ class ComplexRepresentativePriceServiceTest {
 			complexRepository, tradeRepository, presaleTradeRepository,
 			ratingPublicationRepository
 		);
+
+	@Test
+	void 지정한_여러_권역의_단지만_대표_가격을_재계산한다() {
+		Complex complex = complex("A0001", "zone-one");
+		Complex other = complex("A0002", "zone-two");
+		List<String> zoneIds = List.of("zone-one", "zone-two");
+		when(complexRepository.findAllByZone_IdInOrderByIdAsc(zoneIds))
+			.thenReturn(List.of(complex, other));
+		when(tradeRepository.findRepresentativeCandidates(
+			List.of("A0001", "A0002"), BigDecimal.valueOf(58), BigDecimal.valueOf(61)
+		)).thenReturn(List.of(trade(1, complex, LocalDate.of(2026, 11, 1),
+			200_000, "59.000000")));
+
+		var result = service.recalculateZones(zoneIds);
+
+		assertThat(result.totalComplexCount()).isEqualTo(2);
+		assertThat(complex.getPrice()).isEqualTo(200_000);
+		assertThat(complex.getZoneRank()).isEqualTo(1);
+		assertThat(other.getPrice()).isNull();
+		verify(ratingPublicationRepository).lockPublication();
+		verify(complexRepository, never()).findAll(Sort.by("id"));
+	}
+
+	@Test
+	void 단지가_없는_권역을_지정하면_대표_가격을_변경하기_전에_중단한다() {
+		Complex complex = complex("A0001", "zone-one");
+		List<String> zoneIds = List.of("zone-one", "missing-zone");
+		when(complexRepository.findAllByZone_IdInOrderByIdAsc(zoneIds))
+			.thenReturn(List.of(complex));
+
+		assertThatIllegalArgumentException()
+			.isThrownBy(() -> service.recalculateZones(zoneIds))
+			.withMessageContaining("missing-zone");
+		assertThat(complex.getPrice()).isNull();
+	}
 
 	@Test
 	void 투표_기준_권역은_주간_가격_갱신에도_순위를_유지한다() {

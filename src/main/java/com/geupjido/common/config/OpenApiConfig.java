@@ -1,5 +1,6 @@
 package com.geupjido.common.config;
 
+import java.util.Arrays;
 import java.util.Set;
 
 import io.swagger.v3.oas.annotations.OpenAPIDefinition;
@@ -7,9 +8,12 @@ import io.swagger.v3.oas.annotations.info.Info;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import io.swagger.v3.oas.models.media.ComposedSchema;
 import io.swagger.v3.oas.models.media.Schema;
+import io.swagger.v3.oas.models.media.StringSchema;
 import org.springdoc.core.customizers.OpenApiCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+
+import com.geupjido.complex.domain.RepresentativePriceSource;
 
 @Configuration
 @OpenAPIDefinition(
@@ -27,7 +31,7 @@ import org.springframework.context.annotation.Configuration;
 )
 public class OpenApiConfig {
 	@Bean
-	OpenApiCustomizer nullableMapComplexLocation() {
+	OpenApiCustomizer nullableMapComplexProperties() {
 		return openApi -> {
 			Schema<?> complex = openApi.getComponents().getSchemas().get("MapComplex");
 			if (complex != null) {
@@ -37,6 +41,14 @@ public class OpenApiConfig {
 					.addOneOfItem(new Schema<>().$ref("#/components/schemas/Point"))
 					.addOneOfItem(new Schema<>().types(Set.of("null")))
 					.description("WGS84 단지 위치. 위치 미확인 시 null"));
+				// 타입에 null을 추가해도 문자열 enum 조건으로 인해 null이 제외된다.
+				StringSchema priceSource = new StringSchema();
+				priceSource.setEnum(Arrays.stream(RepresentativePriceSource.values())
+					.map(Enum::name).toList());
+				complex.addProperty("priceSource", new ComposedSchema()
+					.addOneOfItem(priceSource)
+					.addOneOfItem(new Schema<>().types(Set.of("null")))
+					.description("일반 아파트 매매 또는 분양권·입주권 전매 출처"));
 			}
 		};
 	}
