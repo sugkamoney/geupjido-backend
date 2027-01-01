@@ -1,5 +1,11 @@
 # 공동주택 단지 수동 적재 배치
 
+## 서울·경기 지도 누락 단지 복원 (#274)
+
+`restore_seoul_gyeonggi_complexes.py`는 검토한 299개 단지와 거래를 적용할 SQL을 만든다. 기본값은 롤백이고, 저장하려면 `--apply`를 지정한다. 적용 및 대표 가격 재계산 명령과 원본 근거는 [서울·경기 복원 기록](../../docs/history/2027-01-01-seoul-gyeonggi-complex-recovery.md)에 있다.
+
+## K-apt 기본정보와 단지 적재
+
 `import_complexes.py`는 `data/location/mapping/location-mapping.json`의 `zones[].dongCodes`를 순서대로 읽고, 기존 `ComplexBulkImportRunner`를 작은 배치로 호출한다. 기본 배치 크기는 5개이며 1~20개 사이에서 지정할 수 있다. Python 표준 라이브러리만 사용한다.
 
 먼저 로컬 PostgreSQL과 `.env`의 공동주택 목록·기본정보 API 설정을 준비한다. 실제 실행은 수동 적재만 켜고 월간 예약·다른 적재 작업과 웹 서버는 끈다. API 키와 URL은 환경 변수로만 전달하며 명령행 인수나 매니페스트에 기록하지 않는다. 스크립트는 Gradle 및 애플리케이션 원문 로그를 콘솔에 출력하지 않는다.

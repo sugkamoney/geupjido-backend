@@ -7,6 +7,7 @@ import java.util.List;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 
+import com.geupjido.complex.domain.RepresentativePriceSource;
 import com.geupjido.zone.domain.RankingBasis;
 
 /** DB 엔티티를 그대로 노출하지 않고 지도 조회에 필요한 값만 전달하는 읽기 모델. */
@@ -75,6 +76,9 @@ public final class MapView {
 		@Schema(nullable = true, requiredMode = Schema.RequiredMode.REQUIRED) Integer zoneRank,
 		@Schema(nullable = true, requiredMode = Schema.RequiredMode.REQUIRED) BigDecimal score,
 		@Schema(nullable = true, requiredMode = Schema.RequiredMode.REQUIRED) Integer price,
+		@Schema(description = "일반 아파트 매매 또는 분양권·입주권 전매 출처",
+			nullable = true, requiredMode = Schema.RequiredMode.REQUIRED)
+		RepresentativePriceSource priceSource,
 		@Schema(nullable = true, requiredMode = Schema.RequiredMode.REQUIRED)
 		BigDecimal representativeArea,
 		@Schema(nullable = true, requiredMode = Schema.RequiredMode.REQUIRED) LocalDate lastDealDate,

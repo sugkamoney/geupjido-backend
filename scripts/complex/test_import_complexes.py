@@ -17,8 +17,8 @@ FIXTURE_CODES = ["1168011000", "1165010700", "1168010500", "1168010400"]
 class ImportComplexesTest(unittest.TestCase):
     def test_mapping_has_unique_codes_in_mapping_order(self):
         codes = script.mapping_codes(script.DEFAULT_MAPPING)
-        self.assertEqual(651, len(codes))
-        self.assertEqual(651, len(set(codes)))
+        self.assertEqual(650, len(codes))
+        self.assertEqual(len(codes), len(set(codes)))
         self.assertEqual("1168011000", codes[0])
         self.assertEqual("2827511100", codes[-1])
         self.assertIn("1168010300", codes)
@@ -132,11 +132,18 @@ class ImportComplexesTest(unittest.TestCase):
                                          if latest.get(code, {}).get("status") not in script.SUCCESS])
 
     def test_dry_run_does_not_call_runner(self):
-        with patch.object(script, "run_batch", side_effect=AssertionError("executed")):
-            with contextlib.redirect_stdout(StringIO()) as output:
-                self.assertEqual(0, script.main(["--dry-run", "--batch-size", "5"]))
-        self.assertEqual(131, output.getvalue().count("배치 "))
-        self.assertIn("전체=651 선택=651 대기=651", output.getvalue())
+        codes = script.mapping_codes(script.DEFAULT_MAPPING)[:6]
+        with tempfile.TemporaryDirectory() as directory:
+            mapping = Path(directory) / "mapping.json"
+            mapping.write_text(json.dumps({"zones": [{"dongCodes": codes}]}))
+            with patch.object(script, "run_batch", side_effect=AssertionError("executed")):
+                with contextlib.redirect_stdout(StringIO()) as output:
+                    self.assertEqual(0, script.main([
+                        "--dry-run", "--batch-size", "5", "--mapping", str(mapping),
+                        "--manifest", str(Path(directory) / "manifest.jsonl"),
+                    ]))
+        self.assertEqual(2, output.getvalue().count("배치 "))
+        self.assertIn("전체=6 선택=6 대기=6", output.getvalue())
 
     def test_dry_run_prioritizes_unattempted_codes_over_failed_retries(self):
         codes = script.mapping_codes(script.DEFAULT_MAPPING)[:3]

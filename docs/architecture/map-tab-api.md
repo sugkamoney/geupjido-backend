@@ -36,7 +36,7 @@
 - 권역 상세 `complexes[]`의 `location`은 기존 단지 핀·단지 검색의 위치와 같은 DB `complex.location`에서 읽은 WGS84 점이다. 위치가 없으면 필드 자체를 유지하고 `null`로 반환한다. 핀과 단지 검색은 위치가 없는 단지를 조회하지 않는다. 상세에는 위치·가격·투표 후보 여부와 관계없이 해당 권역의 모든 단지를 유지한다.
 - 권역 상세의 `polygon`은 지도에서 칠할 면을 나타내는 WGS84 GeoJSON **MultiPolygon** 객체다. 공식 한강 수면을 적용한 권역은 `zone.display_polygon`을 반환한다. 표시 경계를 저장하지 않은 권역은 원본 `zone.polygon`을 반환한다. `coordinates`에는 모든 면과 내부 링을 포함한다.
 - 지도 검색어 `q`는 공백을 포함해 1~80자이며 공백만 입력할 수 없다. 구·권역 검색은 이름에서 일치가 시작되는 위치가 빠를수록, 같으면 짧은 이름과 이름·ID 순으로 정렬한다. 단지 검색도 일치 위치·공백 제거 이름 길이·이름·ID 순이다. 프런트는 검색 결과의 서버 순서를 사용한다.
-- 생성 OpenAPI의 지도 권역은 `MapZone`, 지도 상세 단지는 `MapComplex`, 랭킹 권역은 `RankingZone`으로 구분한다. 응답 필드는 항상 존재하며 값이 없을 수 있는 필드만 `null`을 허용한다. 지도 상세의 `zoneRank`·`score`·`price`·`representativeArea`·`lastDealDate`·`approvalDate`·`location`, 권역의 `initialTier`·`voteTier`·`initialRank`·`voteRank`가 해당한다. 지도 `400`과 상세 `404`는 `{code,message}` 응답을 사용한다.
+- 생성 OpenAPI의 지도 권역은 `MapZone`, 지도 상세 단지는 `MapComplex`, 랭킹 권역은 `RankingZone`으로 구분한다. 응답 필드는 항상 존재하며 값이 없을 수 있는 필드만 `null`을 허용한다. 지도 상세의 `zoneRank`·`score`·`price`·`priceSource`·`representativeArea`·`lastDealDate`·`approvalDate`·`location`, 권역의 `initialTier`·`voteTier`·`initialRank`·`voteRank`가 해당한다. 지도 `400`과 상세 `404`는 `{code,message}` 응답을 사용한다.
 - 이 변경은 기존 GET 경로와 필드 의미·목록 정렬을 유지한 필드 추가다. 프런트는 병합·개발 서버 배포가 완료된 `main` 커밋의 `/v3/api-docs`를 고정해 타입을 생성해야 한다. PR 브랜치의 명세나 배포 전 `/v3/api-docs`를 새 계약으로 취급하지 않는다.
 
 실제 HTTP 응답 확인에는 `python3 -B scripts/test/map-api-contract-smoke.py http://127.0.0.1:18080`을 사용한다. 이 검증은 전체 서비스 권역의 단지 수와 실제 지도 핀 수를 먼저 비교해 좌표 누락을 감지한다. 이어 권역 목록·검색·상세의 면적, 상세·핀·검색의 단지 좌표, GeoJSON, 생성 OpenAPI와 400·404 오류를 읽기 요청만으로 대조한다. 로컬에서 Redis를 실행하지 않아 종합 health가 `DOWN`이어도 지도 조회를 검증할 수 있도록 애플리케이션 liveness를 확인한다. 위치가 없는 단지의 `location:null`은 로컬 PostGIS 통합 테스트에서 거래·순위·목록 순서를 유지한 채 검증한다.
@@ -69,6 +69,7 @@ python3 -B scripts/location/apply_han_river_display_boundary.py \
 - 권역 상세의 `complexes`에는 서비스 범위의 모든 단지를 포함한다. `INITIAL`일 때 `zoneRank`는 대표 거래 가격을 면적으로 보정해 계산한 잠정 순위다. `VOTE`일 때 활성 투표 후보만 투표 순위를 가지며, 비활성 단지의 순위와 점수는 `null`이다. `voteCandidate`가 후보 여부를 나타낸다.
 - 권역 상세 단지 목록은 `zoneRank` 오름차순으로 제공한다. 전환 전에는 **㎡당 대표 가격**, 전환 후에는 **투표 점수**로 매긴 순위다. 시안의 단순 거래 총액 내림차순 및 `최근 거래가`라는 문구는 이 API의 순위·가격 의미와 다르다. 화면은 `대표 거래가`와 현재 `rankingBasis`에 맞는 순위 안내를 사용한다. 순위가 없는 단지는 목록 뒤에 남으며, 투표 전환 후 비활성 후보의 순위는 비운다.
 - `price`, `representativeArea`, `lastDealDate`는 **선택된 대표 거래**의 값이다. 가장 최근 체결된 거래라는 뜻은 아니므로 화면 문구에서도 `최근 거래가`로 단정하지 않는다.
+- `priceSource`의 `APARTMENT_SALE`은 일반 아파트 매매를, `PRESALE_OR_OCCUPANCY_RIGHT`는 검증된 분양권·입주권 전매에 근거한 임시 가격을 뜻한다. 권리 거래 가격은 화면에서 `분양권·입주권 거래 기준`으로 표시한다. 대표 거래를 고르지 못한 단지는 가격·계약일·전용면적·가격 출처 모두 `null`이다.
 - 지도 상세의 `이 권역 단지 비교하기`는 [권역 안 단지 비교](worldcup-game-api.md)를 시작한다. 대진 10판 모두 선택 권역의 서로 다른 단지끼리 비교한다. 월드컵 배너의 일반 게임은 별도로 같은 권역 4판과 비슷한 급지의 다른 권역 6판을 만든다.
 
 ## 상태 카드의 시점

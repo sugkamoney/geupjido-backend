@@ -31,6 +31,9 @@ public class ApartmentTradeExactLinkService {
 	private static final int BATCH_SIZE = 500;
 	private static final DateTimeFormatter DEAL_MONTH_FORMAT =
 		DateTimeFormatter.ofPattern("yyyyMM");
+	// 현재 세교동에 배정되지만 거래 신고 원본에는 동삭동으로 남은 두 단지.
+	private static final Set<String> SEOGYO_COMPLEX_IDS =
+		Set.of("A10023492", "A10024484");
 
 	private final LegalDongCodeReferenceReader referenceReader;
 	private final LocationMappingReader mappingReader;
@@ -144,6 +147,8 @@ public class ApartmentTradeExactLinkService {
 				case IN_SCOPE -> {
 					inScope++;
 					legalDongCodes.add(scope.legalDongCode());
+					legalDongCodes.add(verifiedLookupCode(scope.legalDongCode(),
+						verifiedMappings.get(SourceKey.of(trade))));
 				}
 				case OUT_OF_SCOPE -> outOfScope++;
 				case UNKNOWN_LEGAL_DONG -> {
@@ -170,7 +175,7 @@ public class ApartmentTradeExactLinkService {
 			VerifiedLink verified = verifiedMappings.get(SourceKey.of(trade));
 			if (verified != null) {
 				Complex verifiedComplex = complexesByLegalDong
-					.getOrDefault(scope.legalDongCode(), List.of())
+					.getOrDefault(verifiedLookupCode(scope.legalDongCode(), verified), List.of())
 					.stream()
 					.filter(value -> value.getId().equals(
 						verified.complexId()))
@@ -224,6 +229,15 @@ public class ApartmentTradeExactLinkService {
 			inScope, outOfScope, unknown, currentUnknown, linked,
 			zoneMismatch, currentZoneMismatch,
 			Map.copyOf(assessments));
+	}
+
+	private static String verifiedLookupCode(String sourceCode, VerifiedLink link) {
+		if ("4122011900".equals(sourceCode) && link != null
+			&& "gg-41220-132".equals(link.zoneId())
+			&& SEOGYO_COMPLEX_IDS.contains(link.complexId())) {
+			return "4122012000";
+		}
+		return sourceCode;
 	}
 
 	private Map<String, List<Complex>> loadComplexes(

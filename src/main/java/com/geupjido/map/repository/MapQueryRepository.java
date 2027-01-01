@@ -9,6 +9,7 @@ import java.util.Optional;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+import com.geupjido.complex.domain.RepresentativePriceSource;
 import com.geupjido.map.model.MapView;
 import com.geupjido.zone.domain.RankingBasis;
 
@@ -166,23 +167,27 @@ public class MapQueryRepository {
 			            THEN NULL ELSE x.zone_rank END AS display_rank,
 			       CASE WHEN z.ranking_basis = 'VOTE' AND x.is_active = FALSE
 			            THEN NULL ELSE x.score END AS display_score,
-			       x.price, x.representative_area, x.last_deal_date,
+			       x.price, x.price_source, x.representative_area, x.last_deal_date,
 		       x.approval_date, x.households, x.is_active,
 		       ST_X(x.location) AS longitude, ST_Y(x.location) AS latitude
 			FROM complex x JOIN zone z ON z.id = x.zone_id
 			WHERE x.zone_id = ?
 			ORDER BY display_rank NULLS LAST, x.price DESC NULLS LAST, x.id
-			""", (rs, rowNum) -> new MapView.Complex(
-			rs.getString("id"), rs.getString("name"),
-			rs.getObject("display_rank", Integer.class),
-			rs.getBigDecimal("display_score"),
-			rs.getObject("price", Integer.class),
-			rs.getBigDecimal("representative_area"),
-			rs.getObject("last_deal_date", java.time.LocalDate.class),
-			rs.getObject("approval_date", java.time.LocalDate.class),
-			rs.getInt("households"), rs.getBoolean("is_active"),
-			pointOrNull(rs)
-		), zoneId);
+			""", (rs, rowNum) -> {
+			String priceSource = rs.getString("price_source");
+			return new MapView.Complex(
+				rs.getString("id"), rs.getString("name"),
+				rs.getObject("display_rank", Integer.class),
+				rs.getBigDecimal("display_score"),
+				rs.getObject("price", Integer.class),
+				priceSource == null ? null : RepresentativePriceSource.valueOf(priceSource),
+				rs.getBigDecimal("representative_area"),
+				rs.getObject("last_deal_date", java.time.LocalDate.class),
+				rs.getObject("approval_date", java.time.LocalDate.class),
+				rs.getInt("households"), rs.getBoolean("is_active"),
+				pointOrNull(rs)
+			);
+		}, zoneId);
 	}
 
 	public MapView.Status status() {
